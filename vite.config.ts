@@ -21,6 +21,7 @@ export default defineConfig(({mode}) => {
       rollupOptions: {
         output: {
           manualChunks: (id: string) => {
+            if (id.includes('node_modules/three')) return 'three';
             if (id.includes('tesseract.js')) return 'tesseract';
             if (id.includes('pdfjs-dist') || id.includes('pdf-lib')) return 'pdf';
             if (id.includes('exceljs') || id.includes('node_modules/docx') || id.includes('mammoth')) return 'excel';

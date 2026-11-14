@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import AIErrorDisplay from './components/AIErrorDisplay';
 import type { UserProfile } from './components/AuthAccountModal';
 import { 
@@ -211,6 +211,8 @@ const CtgUnifiedTaxCalculator = lazy(() => import('./components/CtgUnifiedTaxCal
 const DashboardPieChart = lazy(() => import('./components/DashboardPieChart'));
 const ReportsCharts = lazy(() => import('./components/ReportsCharts'));
 const AIAssistant = lazy(() => import('./components/AIAssistant'));
+const VatHero3D = lazy(() => import('./components/VatHero3D'));
+const VatBreakdown3D = lazy(() => import('./components/VatBreakdown3D'));
 
 type Tab = 'dashboard' | 'nbr-script-markup' | 'ocr' | 'scanner' | 'vat' | 'tax' | 'tariff' | 'manifest' | 'reports' | 'blog' | 'tools' | 'ai' | 'invoice' | 'history' | 'notices' | 'rebate' | 'hscode' | 'subscription' | 'crypto-tax' | 'blockchain-verify' | 'tokenized-cert' | 'tax-advisory' | 'zakat' | 'final-tax' | 'ctg-tax' | 'developer' | 'documents' | 'critical-vat' | 'help' | 'social' | 'base' | 'x-scraper' | 'whatsapp' | 'odoo' | 'dropbox' | 'odoo-erp' | 'erpnext' | 'vat-agents' | 'live-agent' | 'donation' | 'vds-tracker' | 'tds-tracker' | 'compliance-calendar' | 'agent-marketplace' | 'challan-verify' | 'mfs-payment' | 'trms-extractor' | 'corporate-tax' | 'ocr-automation' | 'law-updates' | 'vat-ocr' | 'tax-ocr' | 'batch-invoice-ocr' | 'mvp-hub';
 
@@ -3036,6 +3038,17 @@ function Dashboard({
   const [snoozeActionLoading, setSnoozeActionLoading] = useState(false);
   const isBn = language === 'bn';
 
+  // 3D hero: desktop with a fine pointer only — the heavy three.js scene is
+  // never loaded on mobile / touch devices.
+  const [showHero3D, setShowHero3D] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px) and (pointer: fine)');
+    const update = () => setShowHero3D(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
   const handleToggleSnooze = async (alertId: number, currentStatus?: boolean) => {
     try {
       setSnoozeActionLoading(true);
@@ -3198,6 +3211,19 @@ function Dashboard({
             </div>
           </div>
         </div>
+
+        {/* 3D Interactive Hero — lazy three.js scene, desktop only */}
+        {showHero3D && (
+          <div className="relative z-10">
+            <Suspense
+              fallback={
+                <div className="h-[280px] rounded-2xl bg-gradient-to-r from-amber-500/10 via-[#090D16] to-emerald-500/10 border border-zinc-800" />
+              }
+            >
+              <VatHero3D />
+            </Suspense>
+          </div>
+        )}
 
         {/* Interactive 11-Feature Competition MVP Quick-Launch Strip */}
         <div className="relative z-10 space-y-3">
@@ -3652,6 +3678,29 @@ function VATCalculator({ onComplete, t, isGoogleAuthenticated, handleGoogleConne
   const [saving, setSaving] = useState(false);
   const [isSavingToDrive, setIsSavingToDrive] = useState(false);
 
+  // Live 3D breakdown, computed from the inputs as the user types — no
+  // server round-trip needed. Export / reverse charge are zero-rated.
+  const liveBreakdown = useMemo(() => {
+    const amt = parseFloat(amount);
+    if (!amt || amt <= 0) return null;
+    const r = parseFloat(rate) || 0;
+    const other = parseFloat(otherCharges) || 0;
+    const zeroRated = isExport || isReverseCharge;
+    let net: number;
+    let vat: number;
+    if (zeroRated) {
+      net = amt;
+      vat = 0;
+    } else if (includeVAT) {
+      net = amt / (1 + r / 100);
+      vat = amt - net;
+    } else {
+      net = amt;
+      vat = amt * (r / 100);
+    }
+    return { net, vat, other, total: net + vat + other, rate: r };
+  }, [amount, rate, includeVAT, isExport, isReverseCharge, otherCharges]);
+
   const calculate = async () => {
     setLoading(true);
     try {
@@ -3915,6 +3964,23 @@ Total Amount: ${result.totalAmount}
         </AnimatePresence>
       </div>
     </div>
+
+      {/* Interactive 3D VAT breakdown — live inputs, updates as you type */}
+      {liveBreakdown && (
+        <div className="neo-card p-6 sm:p-10 rounded-[2.5rem] space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xl font-black font-display tracking-tight">Live VAT Breakdown — 3D</h3>
+            <span className="px-3 py-1 bg-emerald-500/10 text-emerald-600 text-[10px] font-black uppercase tracking-widest rounded-full border border-emerald-500/20">Updates as you type</span>
+          </div>
+          <Suspense
+            fallback={
+              <div className="h-[280px] rounded-2xl bg-zinc-50 border border-zinc-200" />
+            }
+          >
+            <VatBreakdown3D values={liveBreakdown} rate={liveBreakdown.rate} />
+          </Suspense>
+        </div>
+      )}
   </div>
   );
 }
