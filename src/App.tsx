@@ -10323,7 +10323,7 @@ function SubscriptionView() {
                 {paymentMethod === 'online' ? (
                   <div className="space-y-3">
                     <div className="p-4 bg-amber-500/10 rounded-2xl border border-amber-500/20 text-amber-300">
-                      <p className="font-medium">Send Money to Merchant bKash/Nagad: <strong>01917179881</strong></p>
+                      <p className="font-medium">Send Money to Merchant bKash/Nagad: <strong>01578-367800</strong></p>
                     </div>
                     <div>
                       <label className="block text-zinc-400 mb-1.5 font-bold uppercase tracking-wider text-[10px]">Transaction ID</label>
