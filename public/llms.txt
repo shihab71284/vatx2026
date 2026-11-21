@@ -1,0 +1,20 @@
+# vatx.bd
+
+vatx.bd — VAT and income tax tools and services for Bangladesh (VAT calculator, Mushak 9.1 tools, NBR filing automation, OCR, challan verification), based in Chittagong.
+
+## Key pages
+
+- Homepage (all tools and services): https://vatx.bd/
+- Sitemap: https://vatx.bd/sitemap.xml
+- This file: https://vatx.bd/llms.txt
+
+## About
+
+vatx.bd helps Bangladeshi businesses and individuals with VAT and income tax compliance: VAT calculation and Mushak 9.1-related tools, income tax return and VAT registration support, NBR Private Salary ledger scripts generated from documents or markup text, Bengali/English OCR for invoices and tax documents, e-challan verification, and filing-deadline information. The interface is bilingual (English and Bangla). General information on the site is not a substitute for professional tax advice.
+
+## Contact
+
+- Address: 114, Alkaran, GPO, Kotowali, Chittagong, 4000
+- Phone: +8801578-367800
+- Email: vatx.bd@gmail.com
+- Website: https://vatx.bd/
