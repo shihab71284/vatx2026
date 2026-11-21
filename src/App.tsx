@@ -110,6 +110,7 @@ const NBRMarkupScriptHub = lazy(() => import('./components/NBRMarkupScriptHub'))
 const NBRScriptModal = lazy(() => import('./components/NBRScriptModal').then(m => ({ default: m.NBRScriptModal })));
 const PaymentGatewayModal = lazy(() => import('./components/PaymentGatewayModal').then(m => ({ default: m.PaymentGatewayModal })));
 const AuthAccountModal = lazy(() => import('./components/AuthAccountModal').then(m => ({ default: m.AuthAccountModal })));
+const AiChatWidget = lazy(() => import('./components/AiChatWidget'));
 import { generatePrivateSalaryLedgerScript, generateTRMSScript, generateUniversalETaxScript, formatNBRDate } from './utils/nbrScriptGenerator';
 import { parseRobustJson } from './utils/robustJsonParser';
 import { clsx, type ClassValue } from 'clsx';
@@ -10383,6 +10384,9 @@ function SubscriptionView() {
           </div>
         )}
       </AnimatePresence>
+      <Suspense fallback={null}>
+        <AiChatWidget />
+      </Suspense>
     </div>
   );
 }
