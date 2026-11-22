@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="50%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#090d16" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981" />
+      <stop offset="50%" stop-color="#06b6d4" />
+      <stop offset="100%" stop-color="#3b82f6" />
+    </linearGradient>
+  </defs>
+  
+  <rect width="1200" height="630" fill="url(#bg)" />
+  
+  <circle cx="1000" cy="150" r="300" fill="#10b981" opacity="0.08" />
+  <circle cx="200" cy="500" r="250" fill="#3b82f6" opacity="0.08" />
+  
+  <rect x="80" y="80" width="220" height="56" rx="28" fill="#1e293b" stroke="#334155" stroke-width="2" />
+  <circle cx="110" cy="108" r="10" fill="#10b981" />
+  <text x="135" y="115" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#f8fafc">VATX.BD 2026</text>
+  
+  <text x="80" y="240" font-family="'Segoe UI', Roboto, sans-serif" font-size="56" font-weight="800" fill="#ffffff" letter-spacing="-1">
+    বাংলাদেশ ভ্যাট ও আয়কর
+  </text>
+  <text x="80" y="315" font-family="'Segoe UI', Roboto, sans-serif" font-size="52" font-weight="800" fill="url(#accent)">
+    স্মার্ট ডিজিটাল ক্যালকুলেটর
+  </text>
+  
+  <text x="80" y="385" font-family="'Segoe UI', Roboto, sans-serif" font-size="24" fill="#94a3b8">
+    • ২০২৬ আয়কর রিটার্ন ও ট্যাক্স স্ল্যাব হিসাব
+  </text>
+  <text x="80" y="425" font-family="'Segoe UI', Roboto, sans-serif" font-size="24" fill="#94a3b8">
+    • ১৫%, ১০%, ৭.৫%, ৫% স্ট্যান্ডার্ড ও সংকুচিত ভ্যাট
+  </text>
+  <text x="80" y="465" font-family="'Segoe UI', Roboto, sans-serif" font-size="24" fill="#94a3b8">
+    • সরকারি ও বেসরকারি বেতন চালান ফর্ম অটোমেটেড ক্যালকুলেশন
+  </text>
+  
+  <line x1="80" y1="520" x2="1120" y2="520" stroke="#334155" stroke-width="2" />
+  
+  <text x="80" y="565" font-family="system-ui, sans-serif" font-size="22" font-weight="600" fill="#10b981">
+    🌐 https://vatx.bd
+  </text>
+  <text x="600" y="565" font-family="system-ui, sans-serif" font-size="20" fill="#64748b">
+    📍 আলকরণ, কোতোয়ালি, চট্টগ্রাম | 📞 +8801917179881
+  </text>
+</svg>
