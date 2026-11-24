@@ -28,7 +28,7 @@ export const NBRScriptModal: React.FC<NBRScriptModalProps> = ({
   isOpen,
   onClose,
   initialData,
-  language = 'en'
+  language = 'bn'
 }) => {
   const [targetPortal, setTargetPortal] = useState<'ledger' | 'trms' | 'etax'>('ledger');
   const [copiedType, setCopiedType] = useState<'console' | 'bookmarklet' | null>(null);

@@ -350,7 +350,7 @@ const isAlphanumericIdentifier = (label: string, id: string): boolean => {
          l.includes('tracking') || l.includes('bank transaction') || l.includes('code');
 };
 
-export default function OCRFormAutomation({ language = 'en', onInvoiceExtracted, initialData, defaultCategory }: OCRFormAutomationProps) {
+export default function OCRFormAutomation({ language = 'bn', onInvoiceExtracted, initialData, defaultCategory }: OCRFormAutomationProps) {
   const t = translations[language];
   const [mode, setMode] = useState<'single' | 'template' | 'text'>('single');
   

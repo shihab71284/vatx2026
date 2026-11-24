@@ -1,6 +1,24 @@
 import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import AIErrorDisplay from './components/AIErrorDisplay';
+import UnifiedStudioShell from './components/UnifiedStudioShell';
+import DashboardFaqAccordion from './components/DashboardFaqAccordion';
+import {
+  TaxDeadlineNotice2026,
+  ServiceQuickAnswer,
+  AuthorTrustBlock
+} from './components/SeoTrustBlocks';
+import { SERVICE_PAGE_SEO } from './config/siteSeoConfig';
 import type { UserProfile } from './components/AuthAccountModal';
+import type { NBRDocumentData } from './utils/nbrScriptGenerator';
+import {
+  WorkspaceId,
+  CORE_NAV_GROUPS,
+  LABS_NAV_ITEMS,
+  SUPPORT_NAV_ITEMS,
+  LABS_WORKSPACE_IDS,
+  resolveWorkspaceRoute,
+  getWorkspaceMeta
+} from './config/navigationRegistry';
 import { 
   Calculator, 
   Calendar,
@@ -209,13 +227,14 @@ const DocumentScanner = lazy(() => import('./components/DocumentScanner'));
 const MVPFeaturesHub = lazy(() => import('./components/MVPFeaturesHub'));
 import CommandPalette from './components/CommandPalette';
 const CtgUnifiedTaxCalculator = lazy(() => import('./components/CtgUnifiedTaxCalculator'));
+const DetailedIncomeTaxCalculator = lazy(() => import('./components/DetailedIncomeTaxCalculator'));
 const DashboardPieChart = lazy(() => import('./components/DashboardPieChart'));
 const ReportsCharts = lazy(() => import('./components/ReportsCharts'));
 const AIAssistant = lazy(() => import('./components/AIAssistant'));
 const VatHero3D = lazy(() => import('./components/VatHero3D'));
 const VatBreakdown3D = lazy(() => import('./components/VatBreakdown3D'));
 
-type Tab = 'dashboard' | 'nbr-script-markup' | 'ocr' | 'scanner' | 'vat' | 'tax' | 'tariff' | 'manifest' | 'reports' | 'blog' | 'tools' | 'ai' | 'invoice' | 'history' | 'notices' | 'rebate' | 'hscode' | 'subscription' | 'crypto-tax' | 'blockchain-verify' | 'tokenized-cert' | 'tax-advisory' | 'zakat' | 'final-tax' | 'ctg-tax' | 'developer' | 'documents' | 'critical-vat' | 'help' | 'social' | 'base' | 'x-scraper' | 'whatsapp' | 'odoo' | 'dropbox' | 'odoo-erp' | 'erpnext' | 'vat-agents' | 'live-agent' | 'donation' | 'vds-tracker' | 'tds-tracker' | 'compliance-calendar' | 'agent-marketplace' | 'challan-verify' | 'mfs-payment' | 'trms-extractor' | 'corporate-tax' | 'ocr-automation' | 'law-updates' | 'vat-ocr' | 'tax-ocr' | 'batch-invoice-ocr' | 'mvp-hub';
+type Tab = WorkspaceId;
 
 interface TaxNotice {
   id: number;
@@ -226,9 +245,56 @@ interface TaxNotice {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<Tab>('dashboard');
-  const [language, setLanguage] = useState<Language>('en');
+  const [activeTab, setActiveTabState] = useState<WorkspaceId>('nbr-script-markup');
+  const [activeSubTabs, setActiveSubTabs] = useState<Record<string, string>>({
+    'vat-studio': 'mushak91',
+    'tax-studio': 'individual',
+    'withholding-hub': 'vds',
+    'ocr-studio': 'chandra-ocr',
+    'ai-hub': 'assistant',
+    'compliance-center': 'alerts',
+    'reports-history': 'reports',
+    'agents-hub': 'vat-agents',
+    'erp-hub': 'odoo-live',
+    'billing-hub': 'plans'
+  });
+
+  // Unified alias-aware navigation router (backward compatible with all 54 legacy tab keys)
+  const setActiveTab = (rawTab: string) => {
+    const resolved = resolveWorkspaceRoute(rawTab);
+    setActiveTabState(resolved.workspace);
+    if (resolved.subTab) {
+      setActiveSubTabs((prev) => ({
+        ...prev,
+        [resolved.workspace]: resolved.subTab!
+      }));
+    }
+  };
+
+  const setSubTab = (workspace: WorkspaceId, subTab: string) => {
+    setActiveSubTabs((prev) => ({ ...prev, [workspace]: subTab }));
+  };
+
+  const [language, setLanguage] = useState<Language>('bn');
   const t = translations[language];
+  useEffect(() => {
+    document.documentElement.lang = language;
+    const seo = SERVICE_PAGE_SEO[activeTab];
+    const meta = getWorkspaceMeta(activeTab, language);
+    const nextTitle = seo
+      ? (language === 'bn' ? seo.titleBn : seo.titleEn)
+      : `${meta.title} | VATX.BD`;
+    document.title = nextTitle;
+    if (seo) {
+      const desc = language === 'bn' ? seo.descriptionBn : seo.descriptionEn;
+      const descEl = document.querySelector('meta[name="description"]');
+      if (descEl) descEl.setAttribute('content', desc);
+      const ogTitleEl = document.querySelector('meta[property="og:title"]');
+      if (ogTitleEl) ogTitleEl.setAttribute('content', nextTitle);
+      const ogDescEl = document.querySelector('meta[property="og:description"]');
+      if (ogDescEl) ogDescEl.setAttribute('content', desc);
+    }
+  }, [language, activeTab]);
   const [vatHistory, setVatHistory] = useState<any[]>([]);
   const [taxHistory, setTaxHistory] = useState<any[]>([]);
   const [notices, setNotices] = useState<TaxNotice[]>([]);
@@ -241,6 +307,7 @@ export default function App() {
   const [showLiveAgent, setShowLiveAgent] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [prefilledInvoice, setPrefilledInvoice] = useState<any>(null);
+  const [chandraHandoff, setChandraHandoff] = useState<{ markdown: string; data: NBRDocumentData } | null>(null);
   const [isGoogleAuthenticated, setIsGoogleAuthenticated] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     try {
@@ -255,12 +322,10 @@ export default function App() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [upcomingAlertsPreview, setUpcomingAlertsPreview] = useState<any[]>([]);
   const [openSidebarGroups, setOpenSidebarGroups] = useState<Record<string, boolean>>({
-    vat: true,
-    tax: true,
-    docs: true,
-    ai: false,
-    compliance: true,
-    enterprise: false
+    taxScript: true,
+    vatMushak: true,
+    aiCompliance: true,
+    operations: false
   });
   const [showExperimentalMenu, setShowExperimentalMenu] = useState(false);
 
@@ -269,24 +334,15 @@ export default function App() {
   };
 
   useEffect(() => {
-    const experimentalTabs: Tab[] = ['crypto-tax', 'blockchain-verify', 'tokenized-cert', 'social', 'whatsapp', 'x-scraper', 'donation', 'blog', 'help'];
-    if (experimentalTabs.includes(activeTab)) {
+    if (LABS_WORKSPACE_IDS.has(activeTab)) {
       setShowExperimentalMenu(true);
     }
   }, [activeTab]);
 
   useEffect(() => {
-    const groupMap: Record<string, Tab[]> = {
-      vat: ['critical-vat', 'vat', 'vds-tracker', 'challan-verify', 'batch-invoice-ocr', 'vat-agents', 'vat-ocr'],
-      tax: ['nbr-script-markup', 'tax', 'corporate-tax', 'trms-extractor', 'tds-tracker', 'final-tax', 'rebate', 'zakat', 'tax-ocr', 'ctg-tax'],
-      docs: ['scanner', 'ocr', 'documents'],
-      ai: ['ai', 'tax-advisory', 'hscode'],
-      compliance: ['subscription', 'compliance-calendar', 'reports', 'mfs-payment', 'history', 'notices'],
-      enterprise: ['invoice', 'odoo', 'odoo-erp', 'erpnext', 'dropbox', 'base', 'crypto-tax', 'blockchain-verify', 'tokenized-cert', 'blog', 'social', 'whatsapp', 'x-scraper', 'donation', 'help']
-    };
-    for (const [grp, tabs] of Object.entries(groupMap)) {
-      if (tabs.includes(activeTab)) {
-        setOpenSidebarGroups(prev => ({ ...prev, [grp]: true }));
+    for (const grp of CORE_NAV_GROUPS) {
+      if (grp.items.some((item) => item.id === activeTab)) {
+        setOpenSidebarGroups((prev) => ({ ...prev, [grp.key]: true }));
         break;
       }
     }
@@ -377,8 +433,21 @@ export default function App() {
     const handleChangeTab = (e: any) => {
       setActiveTab(e.detail);
     };
+    const handleChandraHandoff = (e: any) => {
+      if (e.detail?.markdown || e.detail?.data) {
+        setChandraHandoff({
+          markdown: e.detail.markdown || '',
+          data: e.detail.data || { challans: [] }
+        });
+      }
+      setActiveTab('nbr-script-markup');
+    };
     window.addEventListener('changeTab', handleChangeTab);
-    return () => window.removeEventListener('changeTab', handleChangeTab);
+    window.addEventListener('openNbrScriptWithChandra', handleChandraHandoff);
+    return () => {
+      window.removeEventListener('changeTab', handleChangeTab);
+      window.removeEventListener('openNbrScriptWithChandra', handleChandraHandoff);
+    };
   }, []);
 
   useEffect(() => {
@@ -545,105 +614,75 @@ export default function App() {
                   <X size={22} />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto px-4 py-6 pb-12 custom-scrollbar">
-                <nav className="space-y-6">
+              <div className="flex-1 overflow-y-auto px-3 py-4 pb-12 custom-scrollbar">
+                <nav className="space-y-4">
                   {isDeveloper && (
-                    <div>
-                      <p className="px-3 text-[10px] font-mono font-bold text-amber-400 uppercase tracking-widest mb-2">Developer Mode</p>
-                      <div className="space-y-1">
-                        <NavItem icon={<Cpu size={16} />} label="Control Panel" active={activeTab === 'developer'} onClick={() => { setActiveTab('developer'); setIsMobileMenuOpen(false); }} />
-                      </div>
+                    <div className="pb-2 border-b border-zinc-800">
+                      <p className="px-3 text-[10px] font-mono font-bold text-amber-400 uppercase tracking-widest mb-1.5">Developer Mode</p>
+                      <NavItem icon={<Cpu size={16} />} label="Admin Control Panel" active={activeTab === 'developer'} onClick={() => { setActiveTab('developer'); setIsMobileMenuOpen(false); }} />
                     </div>
                   )}
-                  
-                  <div>
-                    <p className="px-3 text-[10px] font-mono font-bold text-zinc-500 uppercase tracking-widest mb-2">Command Center</p>
-                    <div className="space-y-1">
-                      <NavItem icon={<BarChart3 size={16} />} label={t.dashboard} active={activeTab === 'dashboard'} onClick={() => { setActiveTab('dashboard'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<CreditCard size={16} className="text-amber-400" />} label={language === 'bn' ? 'সাবস্ক্রিপশন ও পেমেন্ট গেটওয়ে' : 'Subscription & Plans'} badge="PRO" active={activeTab === 'subscription'} onClick={() => { setActiveTab('subscription'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<User size={16} className="text-emerald-400" />} label={currentUser ? `${currentUser.name}` : (language === 'bn' ? 'ইউজার লগইন / রেজিস্ট্রেশন' : 'User Login & Account')} badge={currentUser ? 'Active' : 'Sign In'} active={isAuthModalOpen} onClick={() => { setIsMobileMenuOpen(false); setIsAuthModalOpen(true); }} />
-                      <NavItem icon={<ShieldCheck size={16} className="text-amber-400" />} label={language === 'bn' ? 'এমভিপি ফিচার হাব' : 'MVP Features Hub'} badge="11/11" active={activeTab === 'mvp-hub'} onClick={() => { setActiveTab('mvp-hub'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Bell size={16} className="text-rose-400" />} label={language === 'bn' ? '৭-দিনের ডেডলাইন অ্যালার্ট' : '7-Day Deadline Alerts'} badge="Live" active={activeTab === 'law-updates'} onClick={() => { setActiveTab('law-updates'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Camera size={16} className="text-emerald-400" />} label={t.documentScanner || (language === 'bn' ? 'ডকুমেন্ট স্ক্যানার ও PDF' : 'Document Scanner & PDF')} badge="Live" active={activeTab === 'scanner'} onClick={() => { setActiveTab('scanner'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<FileCode size={16} className="text-emerald-400" />} label={t.nbrScriptMarkup || "NBR Script from Markup"} badge="Star" active={activeTab === 'nbr-script-markup'} onClick={() => { setActiveTab('nbr-script-markup'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<ScanText size={16} className="text-emerald-400" />} label={language === 'bn' ? 'ফ্রি বাংলা OCR' : 'Free Bengali OCR'} badge="Free" active={activeTab === 'ocr'} onClick={() => { setActiveTab('ocr'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<FileSearch size={16} />} label={t.documents} badge="Smart" active={activeTab === 'documents'} onClick={() => { setActiveTab('documents'); setIsMobileMenuOpen(false); }} />
-                    </div>
-                  </div>
 
-                  <div>
-                    <p className="px-4 text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-4">AI Intelligence</p>
-                    <div className="space-y-1">
-                      <NavItem icon={<Sparkles size={18} />} label={t.ai} badge="AI" active={activeTab === 'ai'} onClick={() => { setActiveTab('ai'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Bot size={18} className="text-indigo-500" />} label="Gemini Live" badge="Live" active={showLiveAgent} onClick={() => { setShowLiveAgent(true); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Sparkles size={18} />} label={t.advisory} active={activeTab === 'tax-advisory'} onClick={() => { setActiveTab('tax-advisory'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Search size={18} />} label={t.hscode} active={activeTab === 'hscode'} onClick={() => { setActiveTab('hscode'); setIsMobileMenuOpen(false); }} />
+                  {CORE_NAV_GROUPS.map((group) => (
+                    <div key={group.key} className="space-y-1">
+                      <p className="px-3 text-[10px] font-mono font-bold text-zinc-500 uppercase tracking-wider mb-1">
+                        {language === 'bn' ? group.titleBn : group.titleEn}
+                      </p>
+                      {group.items.map((item) => (
+                        <NavItem
+                          key={item.id}
+                          icon={
+                            item.icon === 'dashboard' ? <BarChart3 size={16} /> :
+                            item.icon === 'vat' ? <Receipt size={16} /> :
+                            item.icon === 'tax' ? <Calculator size={16} /> :
+                            item.icon === 'withholding' ? <ClipboardCheck size={16} /> :
+                            item.icon === 'invoice' ? <FileText size={16} /> :
+                            item.icon === 'ocr' ? <ScanText size={16} /> :
+                            item.icon === 'batch' ? <FileSpreadsheet size={16} /> :
+                            item.icon === 'script' ? <FileCode size={16} /> :
+                            item.icon === 'ai' ? <Sparkles size={16} /> :
+                            item.icon === 'compliance' ? <Bell size={16} /> :
+                            item.icon === 'reports' ? <History size={16} /> :
+                            item.icon === 'agents' ? <Building2 size={16} /> :
+                            item.icon === 'erp' ? <Layers size={16} /> :
+                            <CreditCard size={16} />
+                          }
+                          label={language === 'bn' ? item.labelBn : item.labelEn}
+                          badge={
+                            item.id === 'compliance-center' && upcomingAlertsPreview.length > 0
+                              ? `${upcomingAlertsPreview.length}`
+                              : item.id === 'billing-hub' && currentSubscription?.status === 'active'
+                                ? currentSubscription.planName
+                                : undefined
+                          }
+                          active={activeTab === item.id}
+                          onClick={() => {
+                            setActiveTab(item.id);
+                            setIsMobileMenuOpen(false);
+                          }}
+                        />
+                      ))}
                     </div>
-                  </div>
+                  ))}
 
-                  <div>
-                    <p className="px-4 text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-4">{t.vatHub}</p>
-                    <div className="space-y-1">
-                      <NavItem icon={<Receipt size={18} />} label={t.vat} active={activeTab === 'vat'} onClick={() => { setActiveTab('vat'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Calculator size={18} />} label={t.criticalVat} active={activeTab === 'critical-vat'} onClick={() => { setActiveTab('critical-vat'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<ClipboardCheck size={18} />} label="VDS Tracker" active={activeTab === 'vds-tracker'} onClick={() => { setActiveTab('vds-tracker'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<ShieldCheck size={18} />} label="Challan Verify" active={activeTab === 'challan-verify'} onClick={() => { setActiveTab('challan-verify'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Building2 size={18} />} label={t.vatAgents} active={activeTab === 'vat-agents'} onClick={() => { setActiveTab('vat-agents'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<FileSearch size={18} />} label={t.vatOcr} active={activeTab === 'vat-ocr'} onClick={() => { setActiveTab('vat-ocr'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<FileSpreadsheet size={18} className="text-blue-500" />} label={language === 'bn' ? 'ব্যাচ ইনভয়েস স্ক্যানার' : 'Batch Invoice OCR'} badge="New" active={activeTab === 'batch-invoice-ocr'} onClick={() => { setActiveTab('batch-invoice-ocr'); setIsMobileMenuOpen(false); }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="px-4 text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-4">{t.taxHub}</p>
-                    <div className="space-y-1">
-                      <NavItem icon={<Calculator size={18} />} label={t.tax} active={activeTab === 'tax'} onClick={() => { setActiveTab('tax'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Building2 size={18} />} label={t.corporateTax} badge="New" active={activeTab === 'corporate-tax'} onClick={() => { setActiveTab('corporate-tax'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<FileSearch size={18} />} label={t.trmsExtractor} active={activeTab === 'trms-extractor'} onClick={() => { setActiveTab('trms-extractor'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<FileSearch size={18} />} label={t.taxOcr} active={activeTab === 'tax-ocr'} onClick={() => { setActiveTab('tax-ocr'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Calculator size={18} />} label="TDS Tracker" active={activeTab === 'tds-tracker'} onClick={() => { setActiveTab('tds-tracker'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Shield size={18} />} label={t.finalTax} active={activeTab === 'final-tax'} onClick={() => { setActiveTab('final-tax'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Building2 size={18} className="text-emerald-500" />} label={language === 'bn' ? 'চসিক হোল্ডিং কর ও গণপূর্ত ভাড়া' : 'Chittagong Tax & PWD Rent'} badge="New" active={activeTab === 'ctg-tax'} onClick={() => { setActiveTab('ctg-tax'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<TrendingUp size={18} />} label={t.rebate} active={activeTab === 'rebate'} onClick={() => { setActiveTab('rebate'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Coins size={18} />} label={t.zakat} active={activeTab === 'zakat'} onClick={() => { setActiveTab('zakat'); setIsMobileMenuOpen(false); }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="px-4 text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-4">Compliance Suite</p>
-                    <div className="space-y-1">
-                      <NavItem icon={<Calendar size={18} />} label="Compliance Calendar" active={activeTab === 'compliance-calendar'} onClick={() => { setActiveTab('compliance-calendar'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Smartphone size={18} />} label={t['mfs-payment'] || "MFS Payment"} active={activeTab === 'mfs-payment'} onClick={() => { setActiveTab('mfs-payment'); setIsMobileMenuOpen(false); }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="px-4 text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-4">Enterprise & Business Suite</p>
-                    <div className="space-y-1">
-                      <NavItem icon={<Receipt size={18} />} label={t.invoice} active={activeTab === 'invoice'} onClick={() => { setActiveTab('invoice'); setIsMobileMenuOpen(false); }} />
-                      <NavItem 
-                        icon={<Layers size={18} className="text-amber-400" />} 
-                        label={language === 'bn' ? 'এন্টারপ্রাইজ ইআরপি হাব (Odoo & ERPNext)' : 'Enterprise ERP Hub'} 
-                        badge="Unified"
-                        active={activeTab === 'odoo-erp' || activeTab === 'erpnext' || activeTab === 'odoo'} 
-                        onClick={() => { setActiveTab('odoo-erp'); setIsMobileMenuOpen(false); }} 
+                  {/* Support & Guides (Separated from Labs) */}
+                  <div className="border-t border-zinc-800/70 pt-3 space-y-1">
+                    <p className="px-3 text-[10px] font-mono font-bold text-zinc-500 uppercase tracking-wider mb-1">
+                      {language === 'bn' ? 'সাপোর্ট ও গাইড' : 'Support & Guides'}
+                    </p>
+                    {SUPPORT_NAV_ITEMS.map((item) => (
+                      <NavItem
+                        key={item.id}
+                        icon={item.icon === 'mvp' ? <ShieldCheck size={15} /> : item.icon === 'blog' ? <FileText size={15} /> : <HelpCircle size={15} />}
+                        label={language === 'bn' ? item.labelBn : item.labelEn}
+                        active={activeTab === item.id}
+                        onClick={() => { setActiveTab(item.id); setIsMobileMenuOpen(false); }}
                       />
-                      <NavItem icon={<Folder size={18} />} label="Dropbox Cloud" active={activeTab === 'dropbox'} onClick={() => { setActiveTab('dropbox'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Database size={18} />} label={t.base} active={activeTab === 'base'} onClick={() => { setActiveTab('base'); setIsMobileMenuOpen(false); }} />
-                    </div>
+                    ))}
                   </div>
 
-                  <div>
-                    <p className="px-4 text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-4">Marketplace & Community</p>
-                    <div className="space-y-1">
-                      <NavItem icon={<Bell size={18} className="text-amber-500" />} label={language === 'bn' ? 'আইন আপডেট' : 'Law Updates'} active={activeTab === 'law-updates'} onClick={() => { setActiveTab('law-updates'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Building2 size={18} />} label={t.vatAgents} active={activeTab === 'vat-agents'} onClick={() => { setActiveTab('vat-agents'); setIsMobileMenuOpen(false); }} />
-                      <NavItem icon={<Bell size={18} />} label={t.notices} active={activeTab === 'notices'} onClick={() => { setActiveTab('notices'); setIsMobileMenuOpen(false); }} />
-                    </div>
-                  </div>
-
-                  {/* Collapsed Secondary / Experimental Tools in Mobile */}
-                  <div className="pt-2 px-2">
+                  {/* Isolated Labs & Integrations Drawer */}
+                  <div className="border-t border-zinc-800/70 pt-3">
                     <button
                       type="button"
                       onClick={() => setShowExperimentalMenu(!showExperimentalMenu)}
@@ -651,21 +690,34 @@ export default function App() {
                     >
                       <span className="flex items-center gap-2">
                         <Cpu size={14} className="text-amber-400" />
-                        {language === 'bn' ? 'এক্সপেরিমেন্টাল ল্যাবস ও ওয়েব৩ (৭)' : 'Experimental Labs & Web3 (7)'}
+                        {language === 'bn'
+                          ? `ল্যাবস ও ইন্টিগ্রেশন (${LABS_NAV_ITEMS.length})`
+                          : `Labs & Integrations (${LABS_NAV_ITEMS.length})`}
                       </span>
                       <ChevronDown size={14} className={cn("transition-transform text-zinc-400", showExperimentalMenu && "rotate-180 text-amber-400")} />
                     </button>
                     {showExperimentalMenu && (
                       <div className="mt-2 pl-2 border-l border-zinc-800 space-y-1">
-                        <NavItem icon={<Coins size={18} />} label={t.crypto} active={activeTab === 'crypto-tax'} onClick={() => { setActiveTab('crypto-tax'); setIsMobileMenuOpen(false); }} />
-                        <NavItem icon={<Fingerprint size={18} />} label={t.blockchain} active={activeTab === 'blockchain-verify'} onClick={() => { setActiveTab('blockchain-verify'); setIsMobileMenuOpen(false); }} />
-                        <NavItem icon={<Ticket size={18} />} label={t.tokens} active={activeTab === 'tokenized-cert'} onClick={() => { setActiveTab('tokenized-cert'); setIsMobileMenuOpen(false); }} />
-                        <NavItem icon={<Share2 size={18} />} label={t.social} active={activeTab === 'social'} onClick={() => { setActiveTab('social'); setIsMobileMenuOpen(false); }} />
-                        <NavItem icon={<MessageSquare size={18} />} label="WhatsApp Automation" active={activeTab === 'whatsapp'} onClick={() => { setActiveTab('whatsapp'); setIsMobileMenuOpen(false); }} />
-                        <NavItem icon={<Twitter size={18} />} label="X Intelligence" active={activeTab === 'x-scraper'} onClick={() => { setActiveTab('x-scraper'); setIsMobileMenuOpen(false); }} />
-                        <NavItem icon={<Heart size={18} />} label="Donation Centre" active={activeTab === 'donation'} onClick={() => { setActiveTab('donation'); setIsMobileMenuOpen(false); }} />
-                        <NavItem icon={<FileText size={18} />} label={t.blog} active={activeTab === 'blog'} onClick={() => { setActiveTab('blog'); setIsMobileMenuOpen(false); }} />
-                        <NavItem icon={<AlertCircle size={18} />} label={t.help} active={activeTab === 'help'} onClick={() => { setActiveTab('help'); setIsMobileMenuOpen(false); }} />
+                        {LABS_NAV_ITEMS.map((item) => (
+                          <NavItem
+                            key={item.id}
+                            icon={
+                              item.icon === 'crypto' ? <Coins size={15} /> :
+                              item.icon === 'blockchain' ? <Fingerprint size={15} /> :
+                              item.icon === 'tokens' ? <Ticket size={15} /> :
+                              item.icon === 'base' ? <Database size={15} /> :
+                              item.icon === 'dropbox' ? <Folder size={15} /> :
+                              item.icon === 'social' ? <Share2 size={15} /> :
+                              item.icon === 'whatsapp' ? <MessageSquare size={15} /> :
+                              item.icon === 'x' ? <Twitter size={15} /> :
+                              item.icon === 'donation' ? <Heart size={15} /> :
+                              <Ship size={15} />
+                            }
+                            label={language === 'bn' ? item.labelBn : item.labelEn}
+                            active={activeTab === item.id}
+                            onClick={() => { setActiveTab(item.id); setIsMobileMenuOpen(false); }}
+                          />
+                        ))}
                       </div>
                     )}
                   </div>
@@ -678,70 +730,63 @@ export default function App() {
 
       {/* Mobile Bottom Navigation */}
       <nav className="mobile-bottom-nav">
-        <button onClick={() => setActiveTab('dashboard')} className={cn("mobile-nav-item", activeTab === 'dashboard' && "active")}>
-          <BarChart3 size={22} />
-          <span className="text-[10px] font-bold">Home</span>
+        <button onClick={() => setActiveTab('nbr-script-markup')} className={cn("mobile-nav-item", activeTab === 'nbr-script-markup' && "active")}>
+          <FileCode size={22} />
+          <span className="text-[10px] font-bold">{language === 'bn' ? 'টিডিএস এন্ট্রি' : 'TDS Entry'}</span>
         </button>
-        <button onClick={() => setShowLiveAgent(true)} className={cn("mobile-nav-item", showLiveAgent && "active")}>
-          <Bot size={22} className="text-indigo-500" />
-          <span className="text-[10px] font-bold">Live</span>
+        <button onClick={() => setActiveTab('tax-studio')} className={cn("mobile-nav-item", activeTab === 'tax-studio' && "active")}>
+          <Calculator size={22} />
+          <span className="text-[10px] font-bold">{language === 'bn' ? 'আয়কর' : 'Tax'}</span>
         </button>
-        <button onClick={() => setActiveTab('ai')} className={cn("mobile-nav-item", activeTab === 'ai' && "active")}>
+        <button onClick={() => setActiveTab('ai-hub')} className={cn("mobile-nav-item", activeTab === 'ai-hub' && "active")}>
           <div className="w-12 h-12 bg-brand-600 rounded-full flex items-center justify-center text-white -mt-8 shadow-lg shadow-brand-600/30 border-4 border-white">
             <Sparkles size={24} />
           </div>
-          <span className="text-[10px] font-bold">AI Bot</span>
+          <span className="text-[10px] font-bold">{language === 'bn' ? 'এআই হাব' : 'AI Hub'}</span>
         </button>
-        <button onClick={() => setActiveTab('tax')} className={cn("mobile-nav-item", activeTab === 'tax' && "active")}>
-          <Calculator size={22} />
-          <span className="text-[10px] font-bold">Tax</span>
+        <button onClick={() => setActiveTab('vat-studio')} className={cn("mobile-nav-item", activeTab === 'vat-studio' && "active")}>
+          <Receipt size={22} />
+          <span className="text-[10px] font-bold">{language === 'bn' ? 'ভ্যাট' : 'VAT'}</span>
         </button>
-        <button onClick={() => setActiveTab('tools')} className={cn("mobile-nav-item", activeTab === 'tools' && "active")}>
-          <Layout size={22} />
-          <span className="text-[10px] font-bold">Tools</span>
+        <button onClick={() => setActiveTab('dashboard')} className={cn("mobile-nav-item", activeTab === 'dashboard' && "active")}>
+          <BarChart3 size={22} />
+          <span className="text-[10px] font-bold">{language === 'bn' ? 'ড্যাশবোর্ড' : 'Home'}</span>
         </button>
       </nav>
 
-      {/* Sidebar (Desktop - Modern Dark Fintech Carbon & Amber) */}
-      <aside className="fixed left-0 top-0 h-full w-72 bg-[#090D16] text-zinc-100 border-r border-zinc-800/80 z-50 hidden md:flex flex-col">
+      {/* Sidebar (Desktop - Consolidated Zero-Duplicate Navigation) */}
+      <aside className="fixed left-0 top-0 h-full w-68 bg-[#090D16] text-zinc-100 border-r border-zinc-800/80 z-50 hidden md:flex flex-col">
         {/* Brand Header */}
-        <div className="px-6 pt-6 pb-4 border-b border-zinc-800/80 space-y-4">
-          <div 
+        <div className="px-5 pt-5 pb-4 border-b border-zinc-800/80 space-y-3.5">
+          <div
             className="flex items-center justify-between cursor-pointer group"
             onClick={handleLogoClick}
           >
             <div className="flex items-center gap-3">
-              <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
-                <div className="absolute inset-0 bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 rounded-xl shadow-lg shadow-amber-500/20 group-hover:shadow-amber-500/40 transition-all duration-300" />
-                <div className="relative w-6 h-6 flex items-center justify-center">
+              <div className="relative w-9 h-9 flex items-center justify-center shrink-0">
+                <div className="absolute inset-0 bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 rounded-xl shadow-md" />
+                <div className="relative w-5 h-5 flex items-center justify-center">
                   <div className="absolute left-0 top-0 w-[45%] h-full bg-[#090D16] rounded-full origin-bottom rotate-[-25deg] translate-x-0.5" />
                   <div className="absolute right-0 top-0 w-[45%] h-full bg-sky-500 rounded-full origin-bottom rotate-[25deg] -translate-x-0.5" />
                 </div>
               </div>
-              <div className="flex flex-col">
-                <div className="flex items-baseline gap-0.5 font-display">
-                  <span className="text-xl font-black tracking-tighter text-white">VAT</span>
-                  <span className="text-xl font-black tracking-tighter text-amber-400">X</span>
-                  <span className="text-sm font-mono font-bold text-zinc-500">.BD</span>
-                </div>
-                <span className="text-[10px] font-mono text-zinc-400 uppercase tracking-widest">
-                  {language === 'bn' ? 'এনবিআর ট্যাক্স ও ভ্যাট ওএস' : 'NBR FINTECH OS'}
-                </span>
+              <div className="flex items-baseline gap-0.5 font-display whitespace-nowrap">
+                <span className="text-xl font-black tracking-tighter text-white">VAT</span>
+                <span className="text-xl font-black tracking-tighter text-amber-400">X</span>
+                <span className="text-sm font-mono font-bold text-zinc-500">.BD</span>
               </div>
             </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">
-              v2.6
-            </span>
           </div>
 
           {/* Quick Command Palette Trigger (⌘K) */}
           <button
+            type="button"
             onClick={() => setIsCommandPaletteOpen(true)}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-400/40 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 transition-all group"
+            className="w-full flex items-center justify-between px-3 py-2 bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-400/40 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 transition-all cursor-pointer"
           >
             <span className="flex items-center gap-2 truncate">
               <Search size={14} className="text-amber-400 shrink-0" />
-              <span className="truncate">{language === 'bn' ? 'যেকোনো টুল খুঁজুন...' : 'Quick Command...'}</span>
+              <span className="truncate">{language === 'bn' ? 'টুল খুঁজুন...' : 'Quick Command...'}</span>
             </span>
             <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-zinc-950 text-zinc-400 rounded border border-zinc-800 shrink-0">
               ⌘K
@@ -749,266 +794,150 @@ export default function App() {
           </button>
         </div>
 
-        {/* Categorized Collapsible Navigation */}
-        <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto custom-scrollbar">
+        {/* Unified 4-Group Core Navigation + Support + Isolated Labs */}
+        <nav className="flex-1 px-3 py-4 space-y-3 overflow-y-auto custom-scrollbar">
           {isDeveloper && (
-            <div className="pb-3 mb-2 border-b border-zinc-800">
-              <p className="px-3 text-[10px] font-mono font-bold text-amber-400 uppercase tracking-widest mb-2">Developer Mode</p>
-              <NavItem 
-                icon={<Cpu size={16} />} 
-                label="Admin Control Panel" 
-                active={activeTab === 'developer'} 
-                onClick={() => setActiveTab('developer')} 
+            <div className="pb-2 mb-1 border-b border-zinc-800">
+              <p className="px-3 text-[10px] font-mono font-bold text-amber-400 uppercase tracking-widest mb-1.5">Developer Mode</p>
+              <NavItem
+                icon={<Cpu size={16} />}
+                label="Admin Control Panel"
+                active={activeTab === 'developer'}
+                onClick={() => setActiveTab('developer')}
               />
             </div>
           )}
 
-          {/* Pinned Core Command Center */}
-          <div className="space-y-1">
-            <p className="px-3 text-[10px] font-mono font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
-              {language === 'bn' ? 'কমান্ড সেন্টার' : 'Command Center'}
-            </p>
-            <NavItem 
-              icon={<BarChart3 size={17} />} 
-              label={language === 'bn' ? 'এক্সিকিউটিভ ড্যাশবোর্ড' : 'Executive Dashboard'} 
-              active={activeTab === 'dashboard'} 
-              onClick={() => setActiveTab('dashboard')} 
-            />
-            <NavItem 
-              icon={<ShieldCheck size={17} className="text-amber-400" />} 
-              label={language === 'bn' ? 'এমভিপি ফিচার ও চেকলিস্ট' : 'MVP Hub & Checklist'} 
-              badge="11/11"
-              active={activeTab === 'mvp-hub'} 
-              onClick={() => setActiveTab('mvp-hub')} 
-            />
-            <NavItem 
-              icon={<Bell size={17} className="text-rose-400" />} 
-              label={language === 'bn' ? '৭-দিনের ডেডলাইন অ্যালার্ট' : '7-Day Deadline Alerts'} 
-              badge={upcomingAlertsPreview.length > 0 ? `${upcomingAlertsPreview.length}` : 'Live'}
-              active={activeTab === 'law-updates'} 
-              onClick={() => setActiveTab('law-updates')} 
-            />
-            <NavItem 
-              icon={<CreditCard size={17} className="text-amber-400" />} 
-              label={language === 'bn' ? 'সাবস্ক্রিপশন ও পেমেন্ট গেটওয়ে' : 'Subscription & Plans'} 
-              badge={currentSubscription?.status === 'active' ? currentSubscription.planName : 'PRO'}
-              active={activeTab === 'subscription'} 
-              onClick={() => setActiveTab('subscription')} 
-            />
-            <NavItem 
-              icon={<User size={17} className="text-emerald-400" />} 
-              label={currentUser ? `${currentUser.name}` : (language === 'bn' ? 'ইউজার লগইন ও অ্যাকাউন্ট' : 'User Login & Account')} 
-              badge={currentUser ? 'Signed In' : 'Login'}
-              active={isAuthModalOpen} 
-              onClick={() => setIsAuthModalOpen(true)} 
-            />
-          </div>
-
-          {/* Group 1: VAT & Mushak Suite */}
-          <div className="border-t border-zinc-800/70 pt-3">
-            <button
-              onClick={() => toggleSidebarGroup('vat')}
-              className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition-colors"
-            >
-              <span>{language === 'bn' ? '১. ভ্যাট ও মূসক সুইট' : '1. VAT & Mushak Suite'}</span>
-              <ChevronDown size={14} className={cn("transition-transform", openSidebarGroups.vat && "rotate-180 text-amber-400")} />
-            </button>
-            {openSidebarGroups.vat && (
-              <div className="mt-1 space-y-1">
-                <NavItem icon={<Calculator size={16} />} label={language === 'bn' ? 'মূসক ৯.১ রিটার্ন দাখিল' : 'Mushak 9.1 Filing'} badge="MVP" active={activeTab === 'critical-vat'} onClick={() => setActiveTab('critical-vat')} />
-                <NavItem icon={<Receipt size={16} />} label={t.vat} active={activeTab === 'vat'} onClick={() => setActiveTab('vat')} />
-                <NavItem icon={<ClipboardCheck size={16} />} label={language === 'bn' ? 'ভিডিএস ও মূসক ৬.৬ ট্র্যাকার' : 'VDS & Mushak 6.6'} active={activeTab === 'vds-tracker'} onClick={() => setActiveTab('vds-tracker')} />
-                <NavItem icon={<ShieldCheck size={16} />} label={language === 'bn' ? 'চালান ও বিআইএন চেকার' : 'Challan & BIN Checker'} badge="MVP" active={activeTab === 'challan-verify'} onClick={() => setActiveTab('challan-verify')} />
-                <NavItem icon={<FileSpreadsheet size={16} />} label={language === 'bn' ? 'ব্যাচ ইনভয়েস ওসিআর' : 'Batch Invoice OCR'} badge="AI" active={activeTab === 'batch-invoice-ocr'} onClick={() => setActiveTab('batch-invoice-ocr')} />
-                <NavItem icon={<Building2 size={16} />} label={t.vatAgents} active={activeTab === 'vat-agents'} onClick={() => setActiveTab('vat-agents')} />
-              </div>
-            )}
-          </div>
-
-          {/* Group 2: Income Tax & NBR Scripts */}
-          <div className="border-t border-zinc-800/70 pt-3">
-            <button
-              onClick={() => toggleSidebarGroup('tax')}
-              className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition-colors"
-            >
-              <span>{language === 'bn' ? '২. আয়কর ও এনবিআর স্ক্রিপ্ট' : '2. Income Tax & Scripts'}</span>
-              <ChevronDown size={14} className={cn("transition-transform", openSidebarGroups.tax && "rotate-180 text-amber-400")} />
-            </button>
-            {openSidebarGroups.tax && (
-              <div className="mt-1 space-y-1">
-                <NavItem icon={<FileCode size={16} className="text-emerald-400" />} label={language === 'bn' ? 'মার্কআপ থেকে এনবিআর স্ক্রিপ্ট' : 'NBR Script from Markup'} badge="Star" active={activeTab === 'nbr-script-markup'} onClick={() => setActiveTab('nbr-script-markup')} />
-                <NavItem icon={<Calculator size={16} />} label={t.tax} active={activeTab === 'tax'} onClick={() => setActiveTab('tax')} />
-                <NavItem icon={<Building2 size={16} />} label={t.corporateTax} active={activeTab === 'corporate-tax'} onClick={() => setActiveTab('corporate-tax')} />
-                <NavItem icon={<Calculator size={16} />} label="TDS Withholding Tracker" active={activeTab === 'tds-tracker'} onClick={() => setActiveTab('tds-tracker')} />
-                <NavItem icon={<FileSearch size={16} />} label={t.trmsExtractor} active={activeTab === 'trms-extractor'} onClick={() => setActiveTab('trms-extractor')} />
-                <NavItem icon={<Shield size={16} />} label={t.finalTax} active={activeTab === 'final-tax'} onClick={() => setActiveTab('final-tax')} />
-                <NavItem icon={<Building2 size={16} className="text-emerald-400" />} label={language === 'bn' ? 'চসিক গৃহকর ও গণপূর্ত অফিস ভাড়া' : 'Chittagong Tax & PWD Rent'} badge="New" active={activeTab === 'ctg-tax'} onClick={() => setActiveTab('ctg-tax')} />
-                <NavItem icon={<TrendingUp size={16} />} label={t.rebate} active={activeTab === 'rebate'} onClick={() => setActiveTab('rebate')} />
-                <NavItem icon={<Coins size={16} />} label={t.zakat} active={activeTab === 'zakat'} onClick={() => setActiveTab('zakat')} />
-              </div>
-            )}
-          </div>
-
-          {/* Group 3: Document & OCR Studio */}
-          <div className="border-t border-zinc-800/70 pt-3">
-            <button
-              onClick={() => toggleSidebarGroup('docs')}
-              className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition-colors"
-            >
-              <span>{language === 'bn' ? '৩. ডকুমেন্ট ও ওসিআর স্টুডিও' : '3. Document & OCR Studio'}</span>
-              <ChevronDown size={14} className={cn("transition-transform", openSidebarGroups.docs && "rotate-180 text-amber-400")} />
-            </button>
-            {openSidebarGroups.docs && (
-              <div className="mt-1 space-y-1">
-                <NavItem icon={<FileSearch size={16} />} label={language === 'bn' ? 'ডকুমেন্ট ম্যানেজমেন্ট সেন্টার' : 'Document Management'} badge="MVP" active={activeTab === 'documents'} onClick={() => setActiveTab('documents')} />
-                <NavItem icon={<Camera size={16} />} label={language === 'bn' ? 'স্মার্ট স্ক্যানার ও পিডিএফ' : 'Smart PDF Scanner'} active={activeTab === 'scanner'} onClick={() => setActiveTab('scanner')} />
-                <NavItem icon={<ScanText size={16} />} label={language === 'bn' ? 'ফ্রি বাংলা ওসিআর' : 'Free Bengali OCR'} active={activeTab === 'ocr'} onClick={() => setActiveTab('ocr')} />
-              </div>
-            )}
-          </div>
-
-          {/* Group 4: AI Advisory & Tariff */}
-          <div className="border-t border-zinc-800/70 pt-3">
-            <button
-              onClick={() => toggleSidebarGroup('ai')}
-              className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition-colors"
-            >
-              <span>{language === 'bn' ? '৪. এআই গাইডেন্স ও ট্যারিফ' : '4. AI Guidance & Tariff'}</span>
-              <ChevronDown size={14} className={cn("transition-transform", openSidebarGroups.ai && "rotate-180 text-amber-400")} />
-            </button>
-            {openSidebarGroups.ai && (
-              <div className="mt-1 space-y-1">
-                <NavItem icon={<Sparkles size={16} />} label={t.ai} badge="MVP" active={activeTab === 'ai'} onClick={() => setActiveTab('ai')} />
-                <NavItem icon={<Bot size={16} />} label="Gemini Live Voice" badge="Live" active={showLiveAgent} onClick={() => setShowLiveAgent(true)} />
-                <NavItem icon={<Sparkles size={16} />} label={t.advisory} active={activeTab === 'tax-advisory'} onClick={() => setActiveTab('tax-advisory')} />
-                <NavItem icon={<Search size={16} />} label={t.hscode} active={activeTab === 'hscode'} onClick={() => setActiveTab('hscode')} />
-              </div>
-            )}
-          </div>
-
-          {/* Group 5: Deadlines, Reports & Account */}
-          <div className="border-t border-zinc-800/70 pt-3">
-            <button
-              onClick={() => toggleSidebarGroup('compliance')}
-              className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition-colors"
-            >
-              <span>{language === 'bn' ? '৫. ডেডলাইন, রিপোর্ট ও অ্যাকাউন্ট' : '5. Deadlines & Reports'}</span>
-              <ChevronDown size={14} className={cn("transition-transform", openSidebarGroups.compliance && "rotate-180 text-amber-400")} />
-            </button>
-            {openSidebarGroups.compliance && (
-              <div className="mt-1 space-y-1">
-                <NavItem icon={<CreditCard size={16} className="text-amber-400" />} label={language === 'bn' ? 'সাবস্ক্রিপশন ও লাইসেন্স প্ল্যান' : 'Subscription & Plans'} badge="PRO" active={activeTab === 'subscription'} onClick={() => setActiveTab('subscription')} />
-                <NavItem icon={<User size={16} className="text-emerald-400" />} label={language === 'bn' ? 'ইউজার লগইন ও প্রোফাইল' : 'Taxpayer Login & Profile'} badge={currentUser ? 'Active' : 'MVP'} active={isAuthModalOpen} onClick={() => setIsAuthModalOpen(true)} />
-                <NavItem icon={<Calendar size={16} />} label={language === 'bn' ? 'রিটার্ন ডেডলাইন ক্যালেন্ডার' : 'Deadline Calendar'} badge="MVP" active={activeTab === 'compliance-calendar'} onClick={() => setActiveTab('compliance-calendar')} />
-                <NavItem icon={<BarChart3 size={16} />} label={language === 'bn' ? 'অটোমেটেড রিপোর্ট ও এক্সপোর্ট' : 'Automated Reports'} badge="MVP" active={activeTab === 'reports'} onClick={() => setActiveTab('reports')} />
-                <NavItem icon={<History size={16} />} label={language === 'bn' ? 'ইউজার অ্যাকাউন্ট ও হিস্ট্রি' : 'Account & Filing History'} badge="MVP" active={activeTab === 'history'} onClick={() => setActiveTab('history')} />
-                <NavItem icon={<Smartphone size={16} />} label={t['mfs-payment'] || "MFS Payment"} active={activeTab === 'mfs-payment'} onClick={() => setActiveTab('mfs-payment')} />
-                <NavItem icon={<Bell size={16} />} label={t.notices} active={activeTab === 'notices'} onClick={() => setActiveTab('notices')} />
-              </div>
-            )}
-          </div>
-
-          {/* Group 6: Enterprise ERP Hub & Integrations */}
-          <div className="border-t border-zinc-800/70 pt-3">
-            <button
-              onClick={() => toggleSidebarGroup('enterprise')}
-              className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition-colors"
-            >
-              <span>{language === 'bn' ? '৬. এন্টারপ্রাইজ ইআরপি ও ক্লাউড' : '6. Enterprise ERP & Cloud'}</span>
-              <ChevronDown size={14} className={cn("transition-transform", openSidebarGroups.enterprise && "rotate-180 text-amber-400")} />
-            </button>
-            {openSidebarGroups.enterprise && (
-              <div className="mt-1 space-y-1">
-                <NavItem icon={<Receipt size={16} />} label={t.invoice} active={activeTab === 'invoice'} onClick={() => setActiveTab('invoice')} />
-                <NavItem 
-                  icon={<Layers size={16} className="text-amber-400" />} 
-                  label={language === 'bn' ? 'এন্টারপ্রাইজ ইআরপি হাব (Odoo & ERPNext)' : 'Enterprise ERP Hub'} 
-                  badge="Unified" 
-                  active={activeTab === 'odoo-erp' || activeTab === 'erpnext' || activeTab === 'odoo'} 
-                  onClick={() => setActiveTab('odoo-erp')} 
-                />
-                <NavItem icon={<Folder size={16} />} label="Dropbox Cloud" active={activeTab === 'dropbox'} onClick={() => setActiveTab('dropbox')} />
-                <NavItem icon={<Database size={16} />} label={t.base} active={activeTab === 'base'} onClick={() => setActiveTab('base')} />
-
-                {/* Experimental Labs Accordion (Non-core tools collapsed from primary nav) */}
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowExperimentalMenu(!showExperimentalMenu)}
-                    className="w-full flex items-center justify-between px-2.5 py-1.5 text-[10px] font-mono font-bold text-zinc-400 hover:text-zinc-200 bg-zinc-900/60 hover:bg-zinc-900 rounded-lg border border-zinc-800/80 transition-colors"
-                  >
-                    <span className="flex items-center gap-1.5 uppercase tracking-wider">
-                      <Cpu size={12} className="text-amber-400/80" />
-                      {language === 'bn' ? 'এক্সপেরিমেন্টাল ল্যাবস (৭)' : 'Experimental Labs (7)'}
-                    </span>
-                    <ChevronDown size={12} className={cn("transition-transform text-zinc-500", showExperimentalMenu && "rotate-180 text-amber-400")} />
-                  </button>
-
-                  {showExperimentalMenu && (
-                    <div className="mt-1.5 pl-2 border-l border-zinc-800/80 space-y-1">
-                      <NavItem icon={<Fingerprint size={15} />} label={t.blockchain} active={activeTab === 'blockchain-verify'} onClick={() => setActiveTab('blockchain-verify')} />
-                      <NavItem icon={<Ticket size={15} />} label={t.tokens} active={activeTab === 'tokenized-cert'} onClick={() => setActiveTab('tokenized-cert')} />
-                      <NavItem icon={<Coins size={15} />} label={t.crypto} active={activeTab === 'crypto-tax'} onClick={() => setActiveTab('crypto-tax')} />
-                      <NavItem icon={<Share2 size={15} />} label={t.social} active={activeTab === 'social'} onClick={() => setActiveTab('social')} />
-                      <NavItem icon={<MessageSquare size={15} />} label="WhatsApp Automation" active={activeTab === 'whatsapp'} onClick={() => setActiveTab('whatsapp')} />
-                      <NavItem icon={<Twitter size={15} />} label="X Intelligence" active={activeTab === 'x-scraper'} onClick={() => setActiveTab('x-scraper')} />
-                      <NavItem icon={<Heart size={15} />} label="Donation Centre" active={activeTab === 'donation'} onClick={() => setActiveTab('donation')} />
-                      <NavItem icon={<FileText size={15} />} label={t.blog} active={activeTab === 'blog'} onClick={() => setActiveTab('blog')} />
-                      <NavItem icon={<AlertCircle size={15} />} label={t.help} active={activeTab === 'help'} onClick={() => setActiveTab('help')} />
-                    </div>
-                  )}
+          {CORE_NAV_GROUPS.map((group, idx) => (
+            <div key={group.key} className={idx > 0 ? "border-t border-zinc-800/70 pt-3" : ""}>
+              <button
+                type="button"
+                onClick={() => toggleSidebarGroup(group.key)}
+                className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-mono font-bold tracking-wide text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <span className="truncate">{language === 'bn' ? group.titleBn : group.titleEn}</span>
+                <ChevronDown size={14} className={cn("transition-transform shrink-0", openSidebarGroups[group.key] && "rotate-180 text-amber-400")} />
+              </button>
+              {openSidebarGroups[group.key] && (
+                <div className="mt-1 space-y-1">
+                  {group.items.map((item) => (
+                    <NavItem
+                      key={item.id}
+                      icon={
+                        item.icon === 'dashboard' ? <BarChart3 size={16} /> :
+                        item.icon === 'vat' ? <Receipt size={16} /> :
+                        item.icon === 'tax' ? <Calculator size={16} /> :
+                        item.icon === 'withholding' ? <ClipboardCheck size={16} /> :
+                        item.icon === 'invoice' ? <FileText size={16} /> :
+                        item.icon === 'ocr' ? <ScanText size={16} /> :
+                        item.icon === 'batch' ? <FileSpreadsheet size={16} /> :
+                        item.icon === 'script' ? <FileCode size={16} /> :
+                        item.icon === 'ai' ? <Sparkles size={16} /> :
+                        item.icon === 'compliance' ? <Bell size={16} /> :
+                        item.icon === 'reports' ? <History size={16} /> :
+                        item.icon === 'agents' ? <Building2 size={16} /> :
+                        item.icon === 'erp' ? <Layers size={16} /> :
+                        <CreditCard size={16} />
+                      }
+                      label={language === 'bn' ? item.labelBn : item.labelEn}
+                      badge={
+                        item.id === 'compliance-center' && upcomingAlertsPreview.length > 0
+                          ? `${upcomingAlertsPreview.length}`
+                          : item.id === 'billing-hub' && currentSubscription?.status === 'active'
+                            ? currentSubscription.planName
+                            : undefined
+                      }
+                      active={activeTab === item.id}
+                      onClick={() => setActiveTab(item.id)}
+                    />
+                  ))}
                 </div>
+              )}
+            </div>
+          ))}
+
+          {/* Support & Guides */}
+          <div className="border-t border-zinc-800/70 pt-3 space-y-1">
+            <p className="px-3 text-[10px] font-mono font-bold text-zinc-500 uppercase tracking-wider mb-1">
+              {language === 'bn' ? 'সাপোর্ট ও গাইড' : 'Support & Guides'}
+            </p>
+            {SUPPORT_NAV_ITEMS.map((item) => (
+              <NavItem
+                key={item.id}
+                icon={item.icon === 'mvp' ? <ShieldCheck size={15} /> : item.icon === 'blog' ? <FileText size={15} /> : <HelpCircle size={15} />}
+                label={language === 'bn' ? item.labelBn : item.labelEn}
+                active={activeTab === item.id}
+                onClick={() => setActiveTab(item.id)}
+              />
+            ))}
+          </div>
+
+          {/* Dedicated Labs & Integrations Accordion (Exact Live Count) */}
+          <div className="border-t border-zinc-800/70 pt-3">
+            <button
+              type="button"
+              onClick={() => setShowExperimentalMenu(!showExperimentalMenu)}
+              className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-mono font-bold text-zinc-400 hover:text-zinc-200 bg-zinc-900/70 hover:bg-zinc-900 rounded-xl border border-zinc-800/80 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Cpu size={13} className="text-amber-400/90 shrink-0" />
+                <span className="truncate">
+                  {language === 'bn'
+                    ? `ল্যাবস ও ইন্টিগ্রেশন (${LABS_NAV_ITEMS.length})`
+                    : `Labs & Integrations (${LABS_NAV_ITEMS.length})`}
+                </span>
+              </span>
+              <ChevronDown size={13} className={cn("transition-transform text-zinc-500 shrink-0", showExperimentalMenu && "rotate-180 text-amber-400")} />
+            </button>
+
+            {showExperimentalMenu && (
+              <div className="mt-1.5 pl-2 border-l border-zinc-800/80 space-y-1">
+                {LABS_NAV_ITEMS.map((item) => (
+                  <NavItem
+                    key={item.id}
+                    icon={
+                      item.icon === 'crypto' ? <Coins size={15} /> :
+                      item.icon === 'blockchain' ? <Fingerprint size={15} /> :
+                      item.icon === 'tokens' ? <Ticket size={15} /> :
+                      item.icon === 'base' ? <Database size={15} /> :
+                      item.icon === 'dropbox' ? <Folder size={15} /> :
+                      item.icon === 'social' ? <Share2 size={15} /> :
+                      item.icon === 'whatsapp' ? <MessageSquare size={15} /> :
+                      item.icon === 'x' ? <Twitter size={15} /> :
+                      item.icon === 'donation' ? <Heart size={15} /> :
+                      <Ship size={15} />
+                    }
+                    label={language === 'bn' ? item.labelBn : item.labelEn}
+                    active={activeTab === item.id}
+                    onClick={() => setActiveTab(item.id)}
+                  />
+                ))}
               </div>
             )}
           </div>
         </nav>
 
-        {/* Bottom CTA: MVP Features Hub & Account Status */}
-        <div className="p-4 border-t border-zinc-800/80 bg-[#070A12] space-y-2.5">
-          <button 
-            onClick={() => setActiveTab('mvp-hub')}
-            className={cn(
-              "w-full p-3.5 rounded-xl flex items-center justify-between transition-all duration-200 group",
-              activeTab === 'mvp-hub'
-                ? "bg-amber-400 text-zinc-950 font-black shadow-lg shadow-amber-400/20"
-                : "bg-zinc-900 hover:bg-zinc-800 text-amber-400 border border-amber-400/30"
-            )}
+        {/* Single Clean Account Footer (Zero duplicate Subscription or MVP links) */}
+        <div className="p-3.5 border-t border-zinc-800/80 bg-[#070A12]">
+          <button
+            type="button"
+            onClick={() => setIsAuthModalOpen(true)}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-200 transition-colors cursor-pointer"
           >
-            <div className="flex items-center gap-2.5">
-              <Sparkles size={16} className={activeTab === 'mvp-hub' ? "text-zinc-950" : "text-amber-400"} />
-              <div className="text-left">
-                <p className="text-xs font-black uppercase tracking-wider">
-                  {language === 'bn' ? 'এমভিপি ফিচার হাব' : 'MVP Showcase Hub'}
-                </p>
-                <p className={cn("text-[10px] font-medium", activeTab === 'mvp-hub' ? "text-zinc-800" : "text-zinc-400")}>
-                  {language === 'bn' ? '১১টি আবশ্যকীয় ফিচার ও চেকলিস্ট' : '11 Core Features & Checklist'}
-                </p>
-              </div>
-            </div>
-            <ChevronRight size={15} />
-          </button>
-
-          <div className="flex items-center justify-between px-2 pt-1 text-[11px] text-zinc-400">
-            <button
-              onClick={() => setIsAuthModalOpen(true)}
-              className="flex items-center gap-2 hover:text-white transition-colors truncate"
-            >
-              <span className={cn("w-2 h-2 rounded-full shrink-0", (currentUser || isGoogleAuthenticated) ? "bg-emerald-400" : "bg-amber-400")} />
+            <span className="flex items-center gap-2.5 truncate">
+              <User size={15} className="text-emerald-400 shrink-0" />
               <span className="font-semibold truncate">
                 {currentUser
                   ? currentUser.name
                   : isGoogleAuthenticated
                     ? (language === 'bn' ? 'অ্যাকাউন্ট সংযুক্ত' : 'Account Connected')
-                    : (language === 'bn' ? 'ইউজার লগইন' : 'Taxpayer Login')}
+                    : (language === 'bn' ? 'ট্যাক্সপেয়ার লগইন' : 'Taxpayer Login')}
               </span>
-            </button>
-            <button
-              onClick={() => setActiveTab('subscription')}
-              className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/30 font-mono text-[10px] font-bold text-amber-400 hover:bg-amber-400 hover:text-zinc-950 transition-all uppercase shrink-0"
-            >
-              {currentSubscription?.status === 'active' ? `${currentSubscription.planName} PLAN` : 'SUBSCRIPTION'}
-            </button>
-          </div>
+            </span>
+            <span className="text-[10px] font-mono text-zinc-400 shrink-0">
+              {currentUser ? (language === 'bn' ? 'প্রোফাইল' : 'Profile') : (language === 'bn' ? 'সাইন ইন' : 'Sign In')}
+            </span>
+          </button>
         </div>
       </aside>
 
@@ -1022,108 +951,83 @@ export default function App() {
       </AnimatePresence>
 
       {/* Main Content */}
-      <main className="md:ml-72 p-4 sm:p-6 lg:p-10 min-h-screen pt-20 md:pt-8">
-        {/* Executive Top Command Header (Desktop) */}
-        <header className="hidden md:flex flex-col lg:flex-row justify-between lg:items-center gap-4 mb-8 pb-5 border-b border-zinc-200/80">
-          <div>
-            <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-1">
-              <span className="text-emerald-600 font-bold">● NBR STATUTORY ENGINE</span>
-              <span>·</span>
-              <span>ITA 2023 & VAT ACT 2012</span>
-            </div>
-            <h1 className="text-2xl lg:text-3xl font-black tracking-tight text-zinc-900 capitalize">
-              {activeTab === 'mvp-hub'
-                ? (language === 'bn' ? 'এমভিপি ফিচার হাব ও কমপ্লায়েন্স চেকলিস্ট' : 'MVP Features Showcase & Checklist')
-                : (t[activeTab as keyof typeof t] || activeTab.replace(/-/g, ' '))}
-            </h1>
-          </div>
-          
-          <div className="flex items-center flex-wrap gap-3">
-            {/* Quick Command Bar Trigger (⌘K) */}
-            <button
-              onClick={() => setIsCommandPaletteOpen(true)}
-              className="flex items-center gap-3 px-4 py-2.5 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-medium text-zinc-600 shadow-sm transition-all"
-            >
-              <Search size={15} className="text-amber-500" />
-              <span>{language === 'bn' ? 'টুল বা ফর্ম খুঁজুন...' : 'Quick Search Tools...'}</span>
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-zinc-100 text-zinc-600 rounded border border-zinc-200 font-bold">
-                ⌘K
-              </kbd>
-            </button>
+      <main className="md:ml-68 p-4 sm:p-6 lg:p-8 min-h-screen pt-20 md:pt-7">
+        {/* Clean 3-Zone SaaS Top Header (H1 renders first on BOTH mobile & desktop, strictly above H2 Deadline Notice) */}
+        {(() => {
+          const meta = getWorkspaceMeta(activeTab, language);
+          return (
+            <>
+              <header className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-6 mb-5 md:mb-6 pb-4 border-b border-zinc-200">
+                {/* Zone 1: Contextual Breadcrumb & Primary H1 */}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-xs text-zinc-500 font-medium mb-0.5">
+                    <span className="truncate">{meta.section}</span>
+                    <span aria-hidden="true">/</span>
+                    <span className="text-zinc-700 truncate">{meta.title}</span>
+                  </div>
+                  <h1 className="text-xl lg:text-2xl font-black tracking-tight text-zinc-900">
+                    {meta.title}
+                  </h1>
+                </div>
 
-            {/* 7-Day Upcoming Deadline Alert Badge */}
-            <button
-              onClick={() => setActiveTab('law-updates')}
-              className={cn(
-                "flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all border",
-                upcomingAlertsPreview.length > 0
-                  ? "bg-zinc-950 text-white border-amber-500/50 hover:bg-zinc-900 shadow-sm"
-                  : "bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50"
+                {/* Zone 2 & 3: Quick Search + Single-Line Language & Account Controls (Desktop) */}
+                <div className="hidden md:flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsCommandPaletteOpen(true)}
+                    className="flex items-center gap-2.5 px-3.5 py-2 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-medium text-zinc-600 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Search size={14} className="text-zinc-400" />
+                    <span>{language === 'bn' ? 'টুল খুঁজুন...' : 'Search tools...'}</span>
+                    <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-zinc-100 text-zinc-600 rounded border border-zinc-200">
+                      ⌘K
+                    </kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
+                    className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-zinc-800 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Languages size={14} className="text-emerald-700" />
+                    <span>{language === 'en' ? 'বাংলা' : 'EN'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsAuthModalOpen(true)}
+                    className="flex items-center gap-2 px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <User size={14} />
+                    <span>
+                      {currentUser
+                        ? currentUser.name
+                        : isGoogleAuthenticated
+                          ? (language === 'bn' ? 'অ্যাকাউন্ট' : 'Account')
+                          : (language === 'bn' ? 'লগইন' : 'Sign In')}
+                    </span>
+                  </button>
+                </div>
+              </header>
+
+              {/* H2 Deadline Notice sits strictly BELOW H1 */}
+              {(activeTab === 'dashboard' ||
+                activeTab === 'tax-studio' ||
+                activeTab === 'nbr-script-markup' ||
+                activeTab === 'compliance-center') && (
+                <TaxDeadlineNotice2026 language={language} />
               )}
-              title="7-Day Statutory Deadline Alerts"
-            >
-              <Bell size={15} className={upcomingAlertsPreview.length > 0 ? "text-amber-400" : "text-zinc-500"} />
-              <span>
-                {upcomingAlertsPreview.length > 0
-                  ? (language === 'bn' ? `${upcomingAlertsPreview.length}টি ডেডলাইন অ্যালার্ট` : `${upcomingAlertsPreview.length} Due Alerts`)
-                  : (language === 'bn' ? 'ডেডলাইন অ্যালার্ট' : 'Alerts')}
-              </span>
-            </button>
-
-            {/* Subscription & Plans Button */}
-            <button
-              onClick={() => setActiveTab('subscription')}
-              className={cn(
-                "flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all border",
-                activeTab === 'subscription'
-                  ? "bg-amber-400 text-zinc-950 border-amber-500 shadow-md"
-                  : "bg-zinc-950 text-amber-400 border-amber-500/40 hover:bg-zinc-900"
-              )}
-              title="Subscription Plans & Multi-Channel Payment Gateway"
-            >
-              <CreditCard size={15} />
-              <span>
-                {currentSubscription?.status === 'active'
-                  ? (language === 'bn' ? `সাবস্ক্রিপশন (${currentSubscription.planName})` : `${currentSubscription.planName} Active`)
-                  : (language === 'bn' ? 'সাবস্ক্রিপশন ও প্ল্যান' : 'Subscription')}
-              </span>
-            </button>
-
-            {/* User Account / Login Facility Button */}
-            <button
-              onClick={() => setIsAuthModalOpen(true)}
-              className="flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-800 transition-all shadow-sm"
-              title="Taxpayer Account, Login & Registration"
-            >
-              <span className={cn("w-2 h-2 rounded-full", (currentUser || isGoogleAuthenticated) ? "bg-emerald-500" : "bg-amber-500")} />
-              <User size={14} className="text-zinc-600" />
-              <span>
-                {currentUser
-                  ? currentUser.name
-                  : isGoogleAuthenticated
-                    ? (language === 'bn' ? 'অ্যাকাউন্ট সক্রিয়' : 'Account Synced')
-                    : (language === 'bn' ? 'অ্যাকাউন্ট লগইন' : 'User Login')}
-              </span>
-            </button>
-
-            {/* Language Switcher */}
-            <button 
-              onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
-              className="flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-black text-zinc-800 bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 rounded-xl transition-all"
-            >
-              <Languages size={15} className="text-amber-700" />
-              <span>{language === 'en' ? 'বাংলা' : 'EN'}</span>
-            </button>
-          </div>
-        </header>
+            </>
+          );
+        })()}
 
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
           >
             <Suspense fallback={<div className="p-10 text-center text-sm text-zinc-400">Loading…</div>}>
             {activeTab === 'dashboard' && (
@@ -1139,126 +1043,420 @@ export default function App() {
                 onRefreshAlerts={fetchUpcomingAlertsPreview}
               />
             )}
-            {activeTab === 'scanner' && <DocumentScanner language={language} />}
-            {activeTab === 'nbr-script-markup' && <NBRMarkupScriptHub language={language} />}
-            {activeTab === 'vat-agents' && <VatAgentPortal />}
-            {activeTab === 'vat' && (
-              <VATCalculator 
-                onComplete={fetchHistory} 
-                t={t} 
-                isGoogleAuthenticated={isGoogleAuthenticated} 
-                handleGoogleConnect={handleGoogleConnect} 
-              />
+
+            {/* 1. Consolidated VAT & Mushak Studio (Mushak 9.1 + VAT Calculator + Challan/BIN Checker) */}
+            {activeTab === 'vat-studio' && (
+              <div className="space-y-6">
+                <ServiceQuickAnswer workspace="vat-studio" language={language} />
+                <UnifiedStudioShell
+                  language={language}
+                  metaTextEn="VAT Act 2012 · Mushak 9.1 · Challan & BIN Verification"
+                  metaTextBn="মূসক আইন ২০১২ · মূসক ৯.১ · চালান ও বিআইএন যাচাই"
+                  titleEn="VAT & Mushak Studio"
+                  titleBn="ভ্যাট ও মূসক স্টুডিও"
+                  subtitleEn="Calculate standard or truncated VAT, prepare monthly Mushak 9.1 returns, and verify treasury challans or BIN status in one workspace."
+                  subtitleBn="একই ওয়ার্কস্পেস থেকে ১৫% বা হ্রাসকৃত ভ্যাট হিসাব, মাসিক মূসক ৯.১ রিটার্ন এবং ট্রেজারি চালান ও বিআইএন যাচাই করুন।"
+                  activeTab={activeSubTabs['vat-studio'] || 'mushak91'}
+                  onTabChange={(id) => setSubTab('vat-studio', id)}
+                  tabs={[
+                    { id: 'mushak91', labelEn: 'Mushak 9.1 Return', labelBn: 'মূসক ৯.১ রিটার্ন', icon: <FileText size={14} /> },
+                    { id: 'calculator', labelEn: 'VAT Calculator', labelBn: 'ভ্যাট ক্যালকুলেটর', icon: <Calculator size={14} /> },
+                    { id: 'challan-bin', labelEn: 'Challan & BIN Checker', labelBn: 'চালান ও বিআইএন চেকার', icon: <ShieldCheck size={14} /> }
+                  ]}
+                >
+                  {(activeSubTabs['vat-studio'] || 'mushak91') === 'mushak91' && <Mushak91Form />}
+                  {activeSubTabs['vat-studio'] === 'calculator' && (
+                    <VATCalculator
+                      onComplete={fetchHistory}
+                      t={t}
+                      isGoogleAuthenticated={isGoogleAuthenticated}
+                      handleGoogleConnect={handleGoogleConnect}
+                    />
+                  )}
+                  {activeSubTabs['vat-studio'] === 'challan-bin' && <ChallanVerification />}
+                </UnifiedStudioShell>
+                <DashboardFaqAccordion
+                  language={language}
+                  topics={['vat', 'contact']}
+                  headingBn="ভ্যাট নিবন্ধন, মূসক ৯.১ ও চালান বিষয়ক প্রশ্নোত্তর"
+                  headingEn="Bangladesh VAT, Mushak 9.1 & Challan FAQs"
+                  onNavigateTab={setActiveTab}
+                />
+                <AuthorTrustBlock language={language} />
+              </div>
             )}
-            {activeTab === 'tax' && (
-              <TaxCalculator 
-                onComplete={fetchHistory} 
-                t={t} 
-                isGoogleAuthenticated={isGoogleAuthenticated} 
-                handleGoogleConnect={handleGoogleConnect} 
-              />
+
+            {/* 2. Consolidated Income Tax Studio (Individual + Corporate + Final + Rebate + Ctg/PWD + Zakat) */}
+            {activeTab === 'tax-studio' && (
+              <div className="space-y-6">
+                <ServiceQuickAnswer workspace="tax-studio" language={language} />
+                <UnifiedStudioShell
+                  language={language}
+                  metaTextEn="Income Tax Act 2023 · Individual · Corporate · Statutory Calculators"
+                  metaTextBn="আয়কর আইন ২০২৩ · ব্যক্তিগত · কর্পোরেট · বিশেষায়িত ক্যালকুলেটর"
+                  titleEn="Income Tax Studio"
+                  titleBn="আয়কর ক্যালকুলেটর স্টুডিও"
+                  subtitleEn="All Bangladesh individual, corporate, final settlement, investment rebate, municipal holding tax, and Zakat calculators unified."
+                  subtitleBn="ব্যক্তিগত আয়কর, কর্পোরেট ট্যাক্স, চূড়ান্ত কর, বিনিয়োগ রেয়াত, চসিক গৃহকর ও যাকাত হিসাব এক জায়গায়।"
+                  activeTab={activeSubTabs['tax-studio'] || 'individual'}
+                  onTabChange={(id) => setSubTab('tax-studio', id)}
+                  tabs={[
+                    { id: 'individual', labelEn: 'Individual Tax', labelBn: 'ব্যক্তিগত আয়কর', icon: <User size={14} /> },
+                    { id: 'corporate', labelEn: 'Corporate Tax', labelBn: 'কর্পোরেট ট্যাক্স', icon: <Building2 size={14} /> },
+                    { id: 'final', labelEn: 'Final Tax', labelBn: 'চূড়ান্ত কর', icon: <Shield size={14} /> },
+                    { id: 'rebate', labelEn: 'Rebate Planner', labelBn: 'বিনিয়োগ রেয়াত', icon: <TrendingUp size={14} /> },
+                    { id: 'ctg', labelEn: 'Ctg Tax & PWD Rent', labelBn: 'চসিক কর ও ভাড়া', icon: <Building2 size={14} /> },
+                    { id: 'zakat', labelEn: 'Zakat Calculator', labelBn: 'যাকাত ক্যালকুলেটর', icon: <Coins size={14} /> }
+                  ]}
+                >
+                  {(activeSubTabs['tax-studio'] || 'individual') === 'individual' && (
+                    <DetailedIncomeTaxCalculator
+                      onComplete={fetchHistory}
+                      t={t}
+                      language={language}
+                      isGoogleAuthenticated={isGoogleAuthenticated}
+                      handleGoogleConnect={handleGoogleConnect}
+                    />
+                  )}
+                  {activeSubTabs['tax-studio'] === 'corporate' && <CorporateTaxAssistant t={t} />}
+                  {activeSubTabs['tax-studio'] === 'final' && <FinalTaxCalculator />}
+                  {activeSubTabs['tax-studio'] === 'rebate' && <TaxRebatePlanner />}
+                  {activeSubTabs['tax-studio'] === 'ctg' && <CtgUnifiedTaxCalculator />}
+                  {activeSubTabs['tax-studio'] === 'zakat' && <ZakatCalculator />}
+                </UnifiedStudioShell>
+                <DashboardFaqAccordion
+                  language={language}
+                  topics={['income-tax', 'deadlines']}
+                  headingBn="আয়কর রিটার্ন ২০২৬-২৭ ও স্ল্যাব বিষয়ক প্রশ্নোত্তর"
+                  headingEn="AY 2026-27 Income Tax Return & Slab FAQs"
+                  onNavigateTab={setActiveTab}
+                />
+                <AuthorTrustBlock language={language} />
+              </div>
             )}
-            {activeTab === 'tax-ocr' && (
-              <OCRFormAutomation 
-                language={language} 
-                defaultCategory="INCOME_TAX"
-                onInvoiceExtracted={(data) => {
-                  setPrefilledInvoice(data);
-                  setActiveTab('invoice');
-                }} 
-              />
+
+            {/* 3. Consolidated Withholding Hub (VDS Mushak 6.6 + TDS Tracker + TRMS Extractor) */}
+            {activeTab === 'withholding-hub' && (
+              <UnifiedStudioShell
+                language={language}
+                metaTextEn="Withholding Compliance · Mushak 6.6 · TDS u/s 86-140 · TRMS"
+                metaTextBn="উৎসে কর কমপ্লায়েন্স · মূসক ৬.৬ · টিডিএস · টিআরএমএস"
+                titleEn="VDS, TDS & TRMS Withholding Hub"
+                titleBn="উৎসে ভ্যাট (VDS), টিডিএস ও টিআরএমএস হাব"
+                subtitleEn="Manage vendor VDS deductions, TDS withholding ledgers, and TRMS return data extraction in one unified workflow."
+                subtitleBn="ভেন্ডর ভিডিএস কর্তন, টিডিএস রেজিস্টার এবং টিআরএমএস এক্সট্র্যাকশন একই ওয়ার্কস্পেসে পরিচালনা করুন।"
+                activeTab={activeSubTabs['withholding-hub'] || 'vds'}
+                onTabChange={(id) => setSubTab('withholding-hub', id)}
+                tabs={[
+                  { id: 'vds', labelEn: 'VDS & Mushak 6.6', labelBn: 'ভিডিএস ও মূসক ৬.৬', icon: <ClipboardCheck size={14} /> },
+                  { id: 'tds', labelEn: 'TDS Tracker', labelBn: 'টিডিএস ট্র্যাকার', icon: <Calculator size={14} /> },
+                  { id: 'trms', labelEn: 'TRMS Extractor', labelBn: 'টিআরএমএস এক্সট্র্যাক্টর', icon: <FileSearch size={14} /> }
+                ]}
+              >
+                {(activeSubTabs['withholding-hub'] || 'vds') === 'vds' && <VDSTracker />}
+                {activeSubTabs['withholding-hub'] === 'tds' && <TDSTracker />}
+                {activeSubTabs['withholding-hub'] === 'trms' && <TRMSAssistant />}
+              </UnifiedStudioShell>
             )}
-            {activeTab === 'vat-ocr' && (
-              <OCRFormAutomation 
-                language={language} 
-                defaultCategory="VAT"
-                onInvoiceExtracted={(data) => {
-                  setPrefilledInvoice(data);
-                  setActiveTab('invoice');
-                }} 
-              />
-            )}
+
+            {/* 4. Consolidated OCR & Document Studio (Merges Free/Chandra OCR + PDF Scanner + VAT/Tax Form Auto-Fill + Document Centre) */}
+            {activeTab === 'ocr-studio' && (() => {
+              const rawOcrSub = activeSubTabs['ocr-studio'] || 'chandra-ocr';
+              const displaySub =
+                rawOcrSub === 'form-autofill-vat' || rawOcrSub === 'form-autofill-tax'
+                  ? 'form-autofill'
+                  : rawOcrSub;
+              const formCategory =
+                rawOcrSub === 'form-autofill-vat'
+                  ? 'VAT'
+                  : rawOcrSub === 'form-autofill-tax'
+                    ? 'INCOME_TAX'
+                    : undefined;
+              return (
+                <UnifiedStudioShell
+                  language={language}
+                  metaTextEn="Datalab Chandra OCR · PDF Scanner · Form Auto-Fill · Document Archive"
+                  metaTextBn="ডাটাল্যাব চন্দ্র ওসিআর · পিডিএফ স্ক্যানার · ফর্ম অটো-ফিল · ডকুমেন্ট আর্কাইভ"
+                  titleEn="OCR & Document Studio"
+                  titleBn="ওসিআর ও ডকুমেন্ট স্টুডিও"
+                  subtitleEn="Extract Bengali/English text, tables, checkboxes, and handwritten challans with Chandra OCR, scan multi-page PDFs, or auto-fill VAT/Tax forms."
+                  subtitleBn="Chandra OCR দিয়ে টেবিল, চেকবক্স ও হাতের লেখা চালান স্ক্যান করুন, পিডিএফ তৈরি করুন অথবা সরাসরি ভ্যাট/ট্যাক্স ফর্ম পূরণ করুন।"
+                  activeTab={displaySub}
+                  onTabChange={(id) => setSubTab('ocr-studio', id)}
+                  rightAction={
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('nbr-script-markup')}
+                      className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <FileCode size={14} />
+                      <span>{language === 'bn' ? 'NBR Script Hub খুলুন' : 'Open NBR Script Hub'}</span>
+                    </button>
+                  }
+                  tabs={[
+                    { id: 'chandra-ocr', labelEn: 'Chandra & Bengali OCR', labelBn: 'Chandra ও বাংলা ওসিআর', icon: <ScanText size={14} /> },
+                    { id: 'pdf-scanner', labelEn: 'Smart PDF Scanner', labelBn: 'স্মার্ট পিডিএফ স্ক্যানার', icon: <Camera size={14} /> },
+                    { id: 'form-autofill', labelEn: 'VAT & Tax Form Auto-Fill', labelBn: 'ভ্যাট ও ট্যাক্স ফর্ম অটো-ফিল', icon: <FileSearch size={14} /> },
+                    { id: 'documents', labelEn: 'Document Centre', labelBn: 'ডকুমেন্ট ম্যানেজমেন্ট', icon: <Folder size={14} /> }
+                  ]}
+                >
+                  {displaySub === 'chandra-ocr' && (
+                    <OcrTool
+                      language={language}
+                      onSendToNbrHub={(markdown, data) => {
+                        setChandraHandoff({ markdown, data });
+                        setActiveTab('nbr-script-markup');
+                      }}
+                    />
+                  )}
+                  {displaySub === 'pdf-scanner' && <DocumentScanner language={language} />}
+                  {displaySub === 'form-autofill' && (
+                    <OCRFormAutomation
+                      language={language}
+                      defaultCategory={formCategory}
+                      onInvoiceExtracted={(data) => {
+                        setPrefilledInvoice(data);
+                        setActiveTab('invoice');
+                      }}
+                    />
+                  )}
+                  {displaySub === 'documents' && (
+                    <DocumentCentre
+                      language={language}
+                      setLanguage={setLanguage}
+                      onInvoiceExtracted={(data) => {
+                        setPrefilledInvoice(data);
+                        setActiveTab('invoice');
+                      }}
+                    />
+                  )}
+                </UnifiedStudioShell>
+              );
+            })()}
+
+            {/* Dedicated Batch Invoice OCR Workspace */}
             {activeTab === 'batch-invoice-ocr' && (
-              <AllInOneInvoiceOCR language={language} />
-            )}
-            {activeTab === 'ocr-automation' && (
-              <OCRFormAutomation 
-                language={language} 
-                onInvoiceExtracted={(data) => {
-                  setPrefilledInvoice(data);
-                  setActiveTab('invoice');
-                }} 
+              <AllInOneInvoiceOCR
+                language={language}
+                onSendToNbrHub={(markdown, data) => {
+                  setChandraHandoff({ markdown, data });
+                  setActiveTab('nbr-script-markup');
+                }}
               />
             )}
-            {activeTab === 'trms-extractor' && <TRMSAssistant />}
-            {activeTab === 'corporate-tax' && <CorporateTaxAssistant t={t} />}
-            {activeTab === 'tariff' && <TariffCalculator />}
-            {activeTab === 'rebate' && <TaxRebatePlanner />}
-            {activeTab === 'hscode' && <HSCodeFinder />}
-            {activeTab === 'manifest' && <ManifestView t={t} />}
-            {activeTab === 'reports' && <ReportsView vatHistory={vatHistory} taxHistory={taxHistory} t={t} />}
-            {activeTab === 'ai' && <AIAssistant />}
+
+            {/* Dedicated Easy TDS Challan & Amount Entry Hub */}
+            {activeTab === 'nbr-script-markup' && (
+              <div className="space-y-6">
+                <ServiceQuickAnswer workspace="nbr-script-markup" language={language} />
+                <NBRMarkupScriptHub
+                  language={language}
+                  initialMarkup={chandraHandoff?.markdown}
+                  initialData={chandraHandoff?.data}
+                />
+                <DashboardFaqAccordion
+                  language={language}
+                  topics={['tds-scripts', 'ocr', 'deadlines']}
+                  headingBn="টিডিএস চালান এন্ট্রি ও এনবিআর স্ক্রিপ্ট বিষয়ক প্রশ্নোত্তর"
+                  headingEn="TDS Challan Auto-Entry & NBR Script FAQs"
+                  onNavigateTab={setActiveTab}
+                />
+                <AuthorTrustBlock language={language} />
+              </div>
+            )}
+
+            {/* 5. Consolidated AI Advisory & Tariff Hub */}
+            {activeTab === 'ai-hub' && (
+              <UnifiedStudioShell
+                language={language}
+                metaTextEn="AI Tax Guidance · ITA 2023 · HS Code & Customs Tariff"
+                metaTextBn="এআই কর পরামর্শ · আয়কর আইন ২০২৩ · এইচএস কোড ও ট্যারিফ"
+                titleEn="AI Advisory & Tariff Hub"
+                titleBn="এআই পরামর্শ ও কাস্টমস ট্যারিফ হাব"
+                subtitleEn="Ask statutory VAT/Tax questions, browse Income Tax Act 2023 guidance, look up Bangladesh HS codes, or launch live voice assistance."
+                subtitleBn="ভ্যাট ও আয়কর আইন বিষয়ক পরামর্শ নিন, এইচএস কোড ও আমদানি শুল্ক হিসাব করুন অথবা লাইভ ভয়েস অ্যাসিস্ট্যান্ট চালু করুন।"
+                activeTab={activeSubTabs['ai-hub'] || 'assistant'}
+                onTabChange={(id) => setSubTab('ai-hub', id)}
+                rightAction={
+                  <button
+                    type="button"
+                    onClick={() => setShowLiveAgent(true)}
+                    className="px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Bot size={14} className="text-amber-400" />
+                    <span>{language === 'bn' ? 'লাইভ ভয়েস এজেন্ট' : 'Launch Live Voice'}</span>
+                  </button>
+                }
+                tabs={[
+                  { id: 'assistant', labelEn: 'AI Tax Assistant', labelBn: 'এআই অ্যাসিস্ট্যান্ট', icon: <Sparkles size={14} /> },
+                  { id: 'tax-law', labelEn: 'Income Tax Advisory', labelBn: 'আয়কর আইন পরামর্শ', icon: <Book size={14} /> },
+                  { id: 'hscode', labelEn: 'HS Code Finder', labelBn: 'এইচএস কোড ফাইন্ডার', icon: <Search size={14} /> },
+                  { id: 'tariff', labelEn: 'Customs Tariff Calc', labelBn: 'কাস্টমস ট্যারিফ হিসাব', icon: <Ship size={14} /> }
+                ]}
+              >
+                {(activeSubTabs['ai-hub'] || 'assistant') === 'assistant' && <AIAssistant />}
+                {activeSubTabs['ai-hub'] === 'tax-law' && <IncomeTaxAdvisory />}
+                {activeSubTabs['ai-hub'] === 'hscode' && <HSCodeFinder />}
+                {activeSubTabs['ai-hub'] === 'tariff' && <TariffCalculator />}
+              </UnifiedStudioShell>
+            )}
+
+            {/* 6. Consolidated Compliance & NBR Notices Center */}
+            {activeTab === 'compliance-center' && (
+              <div className="space-y-6">
+                <ServiceQuickAnswer workspace="compliance-center" language={language} />
+                <UnifiedStudioShell
+                  language={language}
+                  metaTextEn="7-Day Alerts · Statutory Calendar · NBR SRO & Notices"
+                  metaTextBn="৭-দিনের অ্যালার্ট · ডেডলাইন ক্যালেন্ডার · এনবিআর নোটিশ"
+                  titleEn="Compliance & NBR Notices Center"
+                  titleBn="কমপ্লায়েন্স ডেডলাইন ও এনবিআর নোটিশ সেন্টার"
+                  subtitleEn="Track 7-day statutory filing alerts, recurring VAT/Tax return deadlines, and latest NBR circulars from one unified center."
+                  subtitleBn="৭ দিনের রিটার্ন রিমাইন্ডার, মাসিক/বার্ষিক ক্যালেন্ডার এবং সর্বশেষ এনবিআর প্রজ্ঞাপন এক জায়গায় দেখুন।"
+                  activeTab={activeSubTabs['compliance-center'] || 'alerts'}
+                  onTabChange={(id) => setSubTab('compliance-center', id)}
+                  tabs={[
+                    { id: 'alerts', labelEn: '7-Day Deadline Alerts', labelBn: '৭-দিনের ডেডলাইন অ্যালার্ট', icon: <Bell size={14} /> },
+                    { id: 'calendar', labelEn: 'Deadline Calendar', labelBn: 'ডেডলাইন ক্যালেন্ডার', icon: <Calendar size={14} /> },
+                    { id: 'notices', labelEn: 'NBR Notices & SROs', labelBn: 'এনবিআর নোটিশ ও প্রজ্ঞাপন', icon: <FileText size={14} /> }
+                  ]}
+                >
+                  {(activeSubTabs['compliance-center'] || 'alerts') === 'alerts' && (
+                    <NotificationCenter
+                      language={language}
+                      onNavigate={(tab) => setActiveTab(tab)}
+                    />
+                  )}
+                  {activeSubTabs['compliance-center'] === 'calendar' && <ComplianceCalendar t={t} />}
+                  {activeSubTabs['compliance-center'] === 'notices' && <NoticesView notices={notices} onRefresh={fetchNotices} />}
+                </UnifiedStudioShell>
+                <DashboardFaqAccordion
+                  language={language}
+                  topics={['deadlines', 'income-tax', 'vat']}
+                  headingBn="আয়কর ও ভ্যাট ডেডলাইন বিষয়ক প্রশ্নোত্তর"
+                  headingEn="Bangladesh Tax & VAT Deadline FAQs"
+                  onNavigateTab={setActiveTab}
+                />
+                <AuthorTrustBlock language={language} />
+              </div>
+            )}
+
+            {/* 7. Consolidated Reports & Filing History */}
+            {activeTab === 'reports-history' && (
+              <UnifiedStudioShell
+                language={language}
+                metaTextEn="Audit Exports · Calculation Ledger · Google Drive Backup"
+                metaTextBn="অডিট এক্সপোর্ট · হিসাব লেজার · গুগল ড্রাইভ ব্যাকআপ"
+                titleEn="Reports & Filing History"
+                titleBn="অটোমেটেড রিপোর্ট ও ফাইলিং হিস্ট্রি"
+                subtitleEn="Review historical VAT and Income Tax calculations, visualize liabilities, and export audit-ready reports."
+                subtitleBn="পূর্ববর্তী ভ্যাট ও আয়কর হিসাবের তালিকা, চার্ট এবং অডিট-রেডি রিপোর্ট ডাউনলোড করুন।"
+                activeTab={activeSubTabs['reports-history'] || 'reports'}
+                onTabChange={(id) => setSubTab('reports-history', id)}
+                tabs={[
+                  { id: 'reports', labelEn: 'Automated Reports', labelBn: 'অটোমেটেড রিপোর্ট', icon: <BarChart3 size={14} /> },
+                  { id: 'history', labelEn: 'Filing History & Sync', labelBn: 'ফাইলিং হিস্ট্রি ও সিঙ্ক', icon: <History size={14} /> }
+                ]}
+              >
+                {(activeSubTabs['reports-history'] || 'reports') === 'reports' && (
+                  <ReportsView vatHistory={vatHistory} taxHistory={taxHistory} t={t} />
+                )}
+                {activeSubTabs['reports-history'] === 'history' && (
+                  <HistoryView
+                    vatHistory={vatHistory}
+                    taxHistory={taxHistory}
+                    t={t}
+                    isGoogleAuthenticated={isGoogleAuthenticated}
+                    handleGoogleConnect={handleGoogleConnect}
+                  />
+                )}
+              </UnifiedStudioShell>
+            )}
+
+            {/* 8. Consolidated Verified Agents Hub (VAT Agent Portal + Agent Marketplace) */}
+            {activeTab === 'agents-hub' && (
+              <UnifiedStudioShell
+                language={language}
+                metaTextEn="NBR Licensed Consultants · VAT Agents · Tax Practitioners"
+                metaTextBn="এনবিআর লাইসেন্সপ্রাপ্ত কনসালটেন্ট · ভ্যাট এজেন্ট · আয়কর আইনজীবী"
+                titleEn="Verified VAT & Tax Agents"
+                titleBn="ভেরিফায়েড ভ্যাট ও ট্যাক্স এজেন্ট ডিরেক্টরি"
+                subtitleEn="Browse NBR-licensed VAT agents or hire verified corporate tax practitioners from a single directory."
+                subtitleBn="এনবিআর অনুমোদিত ভ্যাট এজেন্ট এবং ভেরিফায়েড ট্যাক্স কনসালটেন্ট একই জায়গায় খুঁজুন।"
+                activeTab={activeSubTabs['agents-hub'] || 'vat-agents'}
+                onTabChange={(id) => setSubTab('agents-hub', id)}
+                tabs={[
+                  { id: 'vat-agents', labelEn: 'VAT Agent Portal', labelBn: 'ভ্যাট এজেন্ট পোর্টাল', icon: <Building2 size={14} /> },
+                  { id: 'marketplace', labelEn: 'Consultant Marketplace', labelBn: 'কনসালটেন্ট মার্কেটপ্লেস', icon: <Users size={14} /> }
+                ]}
+              >
+                {(activeSubTabs['agents-hub'] || 'vat-agents') === 'vat-agents' && <VatAgentPortal />}
+                {activeSubTabs['agents-hub'] === 'marketplace' && <AgentMarketplace />}
+              </UnifiedStudioShell>
+            )}
+
+            {/* Enterprise ERP Hub (Single canonical route for Odoo Live, Odoo Guide & ERPNext) */}
+            {activeTab === 'erp-hub' && (
+              <UnifiedERPHub
+                language={language}
+                defaultTab={
+                  activeSubTabs['erp-hub'] === 'erpnext'
+                    ? 'erpnext'
+                    : activeSubTabs['erp-hub'] === 'odoo-guide'
+                      ? 'odoo-guide'
+                      : 'odoo-live'
+                }
+              />
+            )}
+
+            {/* Consolidated Billing & MFS Payment Hub */}
+            {activeTab === 'billing-hub' && (
+              <UnifiedStudioShell
+                language={language}
+                metaTextEn="Subscription Licensing · SSLCOMMERZ · bKash / Nagad / Rocket A-Challan"
+                metaTextBn="সাবস্ক্রিপশন প্ল্যান · SSLCOMMERZ · বিকাশ / নগদ এ-চালান পেমেন্ট"
+                titleEn="Subscription & Payments"
+                titleBn="সাবস্ক্রিপশন ও পেমেন্ট সেন্টার"
+                subtitleEn="Manage VATX.BD Pro/Enterprise plans or run instant bKash, Nagad, and Rocket treasury A-Challan payments."
+                subtitleBn="VATX.BD সাবস্ক্রিপশন প্ল্যান পরিচালনা করুন অথবা বিকাশ/নগদ/রকেটে এ-চালান পেমেন্ট সম্পন্ন করুন।"
+                activeTab={activeSubTabs['billing-hub'] || 'plans'}
+                onTabChange={(id) => setSubTab('billing-hub', id)}
+                tabs={[
+                  { id: 'plans', labelEn: 'Subscription Plans', labelBn: 'সাবস্ক্রিপশন প্ল্যান', icon: <CreditCard size={14} /> },
+                  { id: 'mfs', labelEn: 'MFS Treasury Payment', labelBn: 'এমএফএস চালান পেমেন্ট', icon: <Smartphone size={14} /> }
+                ]}
+              >
+                {(activeSubTabs['billing-hub'] || 'plans') === 'plans' && <SubscriptionView />}
+                {activeSubTabs['billing-hub'] === 'mfs' && <MFSPayment />}
+              </UnifiedStudioShell>
+            )}
+
+            {/* Standalone Core Operational & Support Views */}
             {activeTab === 'invoice' && <InvoiceGenerator initialData={prefilledInvoice} />}
+            {activeTab === 'mvp-hub' && <MVPFeaturesHub language={language} setActiveTab={setActiveTab} />}
             {activeTab === 'blog' && <BlogView />}
-            {activeTab === 'tools' && <ToolsView setActiveTab={setActiveTab} />}
-            {activeTab === 'history' && (
-              <HistoryView 
-                vatHistory={vatHistory} 
-                taxHistory={taxHistory} 
-                t={t} 
-                isGoogleAuthenticated={isGoogleAuthenticated}
-                handleGoogleConnect={handleGoogleConnect}
-              />
-            )}
             {activeTab === 'help' && <HelpCenter setActiveTab={setActiveTab} />}
-            {activeTab === 'notices' && <NoticesView notices={notices} onRefresh={fetchNotices} />}
-            {activeTab === 'law-updates' && (
-              <NotificationCenter 
-                language={language} 
-                onNavigate={(tab) => setActiveTab(tab as Tab)} 
-              />
-            )}
-            {activeTab === 'subscription' && <SubscriptionView />}
+            {activeTab === 'tools' && <ToolsView setActiveTab={setActiveTab} />}
+            {activeTab === 'developer' && <DeveloperPanel notices={notices} setNotices={setNotices} />}
+
+            {/* Isolated Labs & Integrations Views (10 Non-Core Modules) */}
             {activeTab === 'crypto-tax' && <CryptoTaxAdvisory />}
             {activeTab === 'blockchain-verify' && <BlockchainVerification />}
             {activeTab === 'tokenized-cert' && <TokenizedCertificates />}
-            {activeTab === 'tax-advisory' && <IncomeTaxAdvisory />}
-            {activeTab === 'final-tax' && <FinalTaxCalculator />}
-            {activeTab === 'ctg-tax' && <CtgUnifiedTaxCalculator />}
-            {activeTab === 'zakat' && <ZakatCalculator />}
-            {activeTab === 'critical-vat' && <Mushak91Form />}
-            {activeTab === 'mvp-hub' && <MVPFeaturesHub language={language} setActiveTab={setActiveTab} />}
-            {activeTab === 'ocr' && <OcrTool language={language} />}
-            {activeTab === 'developer' && <DeveloperPanel notices={notices} setNotices={setNotices} />}
-            {activeTab === 'documents' && <DocumentCentre language={language} setLanguage={setLanguage} onInvoiceExtracted={(data) => {
-              setPrefilledInvoice(data);
-              setActiveTab('invoice');
-            }} />}
-            {activeTab === 'social' && <SocialIntegration />}
             {activeTab === 'base' && <BaseManager />}
-            {activeTab === 'x-scraper' && <XScraper />}
-            {activeTab === 'whatsapp' && <WhatsAppAutomation />}
-            {(activeTab === 'odoo' || activeTab === 'odoo-erp' || activeTab === 'erpnext') && (
-              <UnifiedERPHub 
-                language={language} 
-                defaultTab={activeTab === 'erpnext' ? 'erpnext' : activeTab === 'odoo' ? 'odoo-guide' : 'odoo-live'} 
-              />
-            )}
             {activeTab === 'dropbox' && <DropboxManager />}
+            {activeTab === 'social' && <SocialIntegration />}
+            {activeTab === 'whatsapp' && <WhatsAppAutomation />}
+            {activeTab === 'x-scraper' && <XScraper />}
             {activeTab === 'donation' && <DonationCentre />}
-            {activeTab === 'vds-tracker' && <VDSTracker />}
-            {activeTab === 'tds-tracker' && <TDSTracker />}
-            {activeTab === 'compliance-calendar' && <ComplianceCalendar t={t} />}
-            {activeTab === 'agent-marketplace' && <AgentMarketplace />}
-            {activeTab === 'challan-verify' && <ChallanVerification />}
-            {activeTab === 'mfs-payment' && <MFSPayment />}
+            {activeTab === 'manifest' && <ManifestView t={t} />}
             </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>
 
       {/* Persistent Footer and Developer Toggle */}
-      <footer className="md:ml-72 p-12 border-t border-zinc-100 bg-white/50 backdrop-blur-md">
+      <footer className="md:ml-68 p-12 border-t border-zinc-100 bg-white/50 backdrop-blur-md">
         <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-12">
           <div className="space-y-4">
             <div className="flex items-center gap-2">
@@ -1708,7 +1906,7 @@ function DocumentCentre({ language, setLanguage, onInvoiceExtracted }: { languag
             )}
           >
             <FileCode size={18} className={activeSubTab === 'markup-script' ? "text-emerald-600" : ""} />
-            {t.nbrScriptMarkup || (language === 'bn' ? 'মার্কআপ থেকে এনবিআর স্ক্রিপ্ট' : 'NBR Script from Markup')}
+            {t.nbrScriptMarkup || (language === 'bn' ? 'সহজে টিডিএস চালান ও পরিমাণ এন্ট্রি' : 'Easy TDS Challan & Amount Entry')}
           </button>
           <button
             onClick={() => {
@@ -3094,7 +3292,7 @@ function Dashboard({
     { step: '08', labelEn: 'Document Management', labelBn: 'ডকুমেন্ট ম্যানেজমেন্ট', tab: 'documents' },
     { step: '09', labelEn: 'AI Legal Guidance', labelBn: 'এআই ট্যাক্স গাইডেন্স', tab: 'ai' },
     { step: '10', labelEn: 'Automated Reports', labelBn: 'অটোমেটেড রিপোর্ট', tab: 'reports' },
-    { step: '11', labelEn: 'NBR Script from Markup', labelBn: 'মার্কআপ এনবিআর স্ক্রিপ্ট', tab: 'nbr-script-markup' }
+    { step: '11', labelEn: 'Easy TDS Challan Entry', labelBn: 'সহজে টিডিএস চালান এন্ট্রি', tab: 'nbr-script-markup' }
   ];
 
   const switchTab = (tabName: string) => {
@@ -3155,7 +3353,7 @@ function Dashboard({
                 className="px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center gap-2"
               >
                 <FileCode size={16} />
-                <span>{isBn ? 'মার্কআপ থেকে এনবিআর স্ক্রিপ্ট' : 'NBR Script from Markup'}</span>
+                <span>{isBn ? 'সহজে টিডিএস চালান ও পরিমাণ এন্ট্রি' : 'Easy TDS Challan & Amount Entry'}</span>
               </button>
 
               <button 
@@ -3393,8 +3591,8 @@ function Dashboard({
               </div>
               <h3 className="text-2xl md:text-3xl font-black font-display tracking-tight text-zinc-900">
                 {isBn
-                  ? 'মার্কআপ টেক্সট থেকে এনবিআর স্ক্রিপ্ট জেনারেটর (সরাসরি ড্যাশবোর্ডে)'
-                  : 'NBR Script from Markup Text — Flagship Automation'}
+                  ? 'সহজে টিডিএস চালান ও পরিমাণ এন্ট্রি (এনবিআর অটো-ফিল স্ক্রিপ্ট)'
+                  : 'Easy TDS Challan & Amount Auto-Entry (NBR e-Tax)'}
               </h3>
               <p className="text-xs md:text-sm text-zinc-600 max-w-3xl font-medium">
                 {isBn
@@ -3612,6 +3810,15 @@ function Dashboard({
         </div>
         <div className="absolute top-0 right-0 w-80 h-80 bg-brand-500/10 rounded-full -mr-40 -mt-40 blur-3xl" />
       </motion.div>
+
+      {/* Dedicated Dashboard FAQ Accordion (Single Source of Truth synced with Schema.org FAQPage) */}
+      <DashboardFaqAccordion
+        language={language}
+        onNavigateTab={(tab) => window.dispatchEvent(new CustomEvent('changeTab', { detail: tab }))}
+      />
+
+      {/* Authorship, Review & Chittagong Local Office Trust Block */}
+      <AuthorTrustBlock language={language} />
     </motion.div>
   );
 }
@@ -3994,274 +4201,6 @@ function ResultRow({ label, value, highlight, large }: { label: string, value: n
         ৳{value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
       </span>
     </div>
-  );
-}
-
-function TaxCalculator({ onComplete, t, isGoogleAuthenticated, handleGoogleConnect }: { 
-  onComplete: () => void, 
-  t: any,
-  isGoogleAuthenticated: boolean,
-  handleGoogleConnect: () => void
-}) {
-  const [income, setIncome] = useState('');
-  const [entityType, setEntityType] = useState<'individual' | 'corporate'>('individual');
-  const [result, setResult] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [label, setLabel] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [isSavingToDrive, setIsSavingToDrive] = useState(false);
-
-  const calculate = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/tax/income/calculate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          totalIncome: parseFloat(income),
-          entityType
-        })
-      });
-      const data = await res.json();
-      setResult(data);
-      onComplete();
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const saveCalculation = async () => {
-    if (!result || !label.trim()) return;
-    setSaving(true);
-    try {
-      await fetch(`/api/history/tax/${result.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ label })
-      });
-      onComplete();
-      setLabel('');
-      alert('Calculation saved successfully!');
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveToDrive = async () => {
-    if (!isGoogleAuthenticated) {
-      handleGoogleConnect();
-      return;
-    }
-
-    setIsSavingToDrive(true);
-    try {
-      const content = `Income Tax Calculation Result
-Date: ${new Date().toLocaleString()}
-Label: ${label || 'Untitled'}
-Total Income: ${result.totalIncome}
-Taxable Income: ${result.taxableIncome}
-Tax Liability: ${result.totalTaxLiability}
-Effective Rate: ${result.effectiveRate}%
-`;
-
-      const res = await fetch('/api/drive/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          content,
-          fileName: `Tax_Calculation_${Date.now()}.txt`,
-          mimeType: 'text/plain'
-        })
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        alert(`${t.saveSuccess} ${t.viewFile}: ${data.link}`);
-      } else {
-        throw new Error(data.error);
-      }
-    } catch (e) {
-      console.error("Save to Drive failed", e);
-      alert(t.saveFailed);
-    } finally {
-      setIsSavingToDrive(false);
-    }
-  };
-
-  return (
-    <div className="space-y-8">
-      <SectionGuide 
-        title="ট্যাক্স ক্যালকুলেটর গাইড"
-        steps={[
-          "আপনার বার্ষিক আয়ের তথ্য (Salary, Business, etc.) লিখুন।",
-          "আপনার বিনিয়োগ এবং খরচের তথ্য দিন যা ট্যাক্স রেয়াত পেতে সাহায্য করবে।",
-          "'Calculate Tax' বাটনে ক্লিক করে আপনার মোট ট্যাক্স লায়াবিলিটি দেখুন।",
-          "ফলাফলটি সেভ করে রাখুন ভবিষ্যতের রেফারেন্সের জন্য।"
-        ]}
-      />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-        <div className="neo-card p-10 rounded-[3rem] space-y-10">
-          <div>
-            <h3 className="text-2xl font-black font-display tracking-tight mb-2">Tax Parameters</h3>
-            <p className="text-sm text-zinc-500 font-medium">Configure your income profile</p>
-          </div>
-
-          <div className="space-y-8">
-            <div className="flex p-2 bg-zinc-100 rounded-[2rem]">
-              <button 
-                onClick={() => setEntityType('individual')}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-3 py-4 rounded-[1.5rem] font-black transition-all text-sm",
-                  entityType === 'individual' ? "bg-white shadow-xl text-brand-600 scale-[1.02]" : "text-zinc-500 hover:text-zinc-900"
-                )}
-              >
-                <User size={20} /> Individual
-              </button>
-              <button 
-                onClick={() => setEntityType('corporate')}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-3 py-4 rounded-[1.5rem] font-black transition-all text-sm",
-                  entityType === 'corporate' ? "bg-white shadow-xl text-blue-600 scale-[1.02]" : "text-zinc-500 hover:text-zinc-900"
-                )}
-              >
-                <Building2 size={20} /> Corporate
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em] mb-4">Annual Gross Income (৳)</label>
-              <div className="relative group">
-                <div className="absolute left-6 top-1/2 -translate-y-1/2 text-zinc-400 font-bold transition-colors group-focus-within:text-brand-600">৳</div>
-                <input 
-                  type="number"
-                  value={income}
-                  onChange={(e) => setIncome(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full pl-12 pr-6 py-5 bg-zinc-50 border border-zinc-100 rounded-[2rem] focus:ring-4 focus:ring-brand-500/5 focus:border-brand-500 outline-none font-black text-xl transition-all placeholder:text-zinc-300"
-                />
-              </div>
-            </div>
-
-            <div className="p-8 bg-brand-50/30 rounded-[2.5rem] border border-brand-100 flex gap-5">
-              <div className="w-14 h-14 bg-brand-100 rounded-2xl flex items-center justify-center text-brand-600 shadow-lg shadow-brand-600/10 shrink-0">
-                <FileText size={28} />
-              </div>
-              <div>
-                <p className="text-base font-black text-brand-900">Tax Year 2024-25</p>
-                <p className="text-xs text-brand-700/70 mt-1.5 leading-relaxed font-medium">Calculations follow the latest NBR directives for the current financial year.</p>
-              </div>
-            </div>
-
-            <button 
-              onClick={calculate}
-              disabled={!income || loading}
-              className="w-full py-6 bg-brand-600 text-white rounded-[2rem] font-black text-lg shadow-xl shadow-brand-600/20 hover:bg-brand-700 transition-all disabled:opacity-50 disabled:scale-100 active:scale-95 flex items-center justify-center gap-3"
-            >
-              {loading ? <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" /> : <Calculator size={24} />}
-              Calculate Tax
-            </button>
-          </div>
-        </div>
-
-      <div className="space-y-8">
-        <AnimatePresence mode="wait">
-          {result ? (
-            <motion.div 
-              key="result"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="neo-card p-10 rounded-[3rem] bg-zinc-900 text-white relative overflow-hidden"
-            >
-              <div className="absolute top-0 right-0 w-64 h-64 bg-brand-500/10 rounded-full -mr-32 -mt-32 blur-3xl" />
-              
-              <div className="relative z-10">
-                <div className="flex justify-between items-center mb-10">
-                  <h3 className="text-xl font-black font-display tracking-tight">Tax Liability</h3>
-                  <div className="px-4 py-1.5 bg-brand-500 text-white text-[10px] font-black uppercase tracking-widest rounded-full shadow-lg shadow-brand-500/20">FY 2024-25</div>
-                </div>
-
-                <div className="space-y-8">
-                  <div className="flex justify-between items-center pb-6 border-b border-zinc-800">
-                    <span className="text-zinc-400 text-sm font-bold uppercase tracking-widest">Taxable Income</span>
-                    <span className="text-2xl font-black">৳{result.taxableIncome.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center pb-6 border-b border-zinc-800">
-                    <span className="text-zinc-400 text-sm font-bold uppercase tracking-widest">Effective Rate</span>
-                    <span className="text-2xl font-black text-brand-400">{result.effectiveRate}%</span>
-                  </div>
-                  <div className="flex justify-between items-center pt-4">
-                    <span className="text-zinc-400 text-sm font-black uppercase tracking-[0.2em]">Total Payable</span>
-                    <div className="text-right">
-                      <span className="text-5xl font-black font-display text-white block">৳{result.totalTaxLiability.toLocaleString()}</span>
-                      <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mt-1">NBR Compliant Calculation</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-12 pt-10 border-t border-zinc-800 space-y-8">
-                  <div>
-                    <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-[0.2em] mb-4">Save as Reference</label>
-                    <div className="flex gap-3">
-                      <input 
-                        type="text"
-                        value={label}
-                        onChange={(e) => setLabel(e.target.value)}
-                        placeholder="e.g. FY 2024 Final"
-                        className="flex-1 px-6 py-5 bg-zinc-800 border border-zinc-700 rounded-2xl focus:ring-2 focus:ring-brand-500 outline-none font-bold transition-all text-sm text-white placeholder:text-zinc-600"
-                      />
-                      <button 
-                        onClick={saveCalculation}
-                        disabled={saving || !label.trim()}
-                        className="w-16 h-16 bg-brand-500 hover:bg-brand-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-brand-500/20 transition-all active:scale-95 disabled:opacity-50"
-                      >
-                        {saving ? <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" /> : <Save size={24} />}
-                      </button>
-                      <button 
-                        onClick={saveToDrive}
-                        disabled={isSavingToDrive || !result}
-                        className={cn(
-                          "w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg transition-all active:scale-95 disabled:opacity-50",
-                          isGoogleAuthenticated 
-                            ? "bg-blue-500 hover:bg-blue-600 text-white shadow-blue-500/20" 
-                            : "bg-zinc-700 hover:bg-zinc-800 text-white shadow-zinc-700/20"
-                        )}
-                        title={isGoogleAuthenticated ? t.saveToDrive : t.connectDrive}
-                      >
-                        {isSavingToDrive ? (
-                          <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <Cloud size={24} />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-8 p-4 bg-white/5 rounded-2xl border border-white/10">
-                  <p className="text-[10px] text-zinc-500 leading-relaxed uppercase tracking-wider font-medium">
-                    * Estimate based on standard progressive slabs. Actual liability may vary based on investments and exemptions.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          ) : (
-            <div className="neo-card p-10 rounded-[2.5rem] border-dashed border-2 border-zinc-200 flex flex-col items-center justify-center text-center py-32 bg-zinc-50/30">
-              <div className="w-20 h-20 bg-zinc-100 rounded-full flex items-center justify-center text-zinc-300 mb-6">
-                <Calculator size={40} />
-              </div>
-              <h3 className="text-xl font-bold text-zinc-400">No Calculation Yet</h3>
-              <p className="text-sm text-zinc-400 mt-2 max-w-[200px]">Enter your annual income to see your tax liability</p>
-            </div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
-  </div>
   );
 }
 
@@ -4707,7 +4646,7 @@ function HelpCenter({ setActiveTab }: { setActiveTab: (tab: Tab) => void }) {
           <p className="text-zinc-400 text-sm">Our support team is available 24/7 to help you with your tax queries.</p>
         </div>
         <button 
-          onClick={() => setActiveTab('ai')}
+          onClick={() => setActiveTab('ai-hub')}
           className="px-8 py-4 bg-brand-500 hover:bg-brand-600 text-white rounded-2xl font-black text-sm transition-all shadow-xl shadow-brand-500/30 active:scale-95 flex items-center gap-2"
         >
           <Send size={18} />

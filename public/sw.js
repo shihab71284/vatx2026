@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pwa-cache-v1';
+const CACHE_NAME = 'pwa-cache-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -24,10 +24,22 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
 
-  // Navigations: network-first, fall back to cache when offline.
-  if (request.mode === 'navigate') {
+  // Never cache API calls or Vite dev-server module paths
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
+    return;
+  }
+
+  // Navigations, scripts, and styles: network-first so updates always load immediately.
+  if (
+    request.mode === 'navigate' ||
+    ['script', 'style'].includes(request.destination)
+  ) {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -42,8 +54,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: cache-first, runtime-cache successful responses.
-  if (['script', 'style', 'image', 'font'].includes(request.destination)) {
+  // Images and fonts: cache-first, runtime-cache successful responses.
+  if (['image', 'font'].includes(request.destination)) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;

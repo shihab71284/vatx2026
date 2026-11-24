@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="bn">
   <head>
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-CNTQJ3W0EC"></script>
@@ -14,20 +14,33 @@
     <meta name="theme-color" content="#064e3b" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <meta name="description" content="vatx.bd — trusted tax and VAT advice in Bangladesh. Income tax return, VAT registration, tax calculator and tax advisor services in Chittagong." />
+    <title>আয়কর রিটার্ন, টিডিএস এন্ট্রি ও ভ্যাট সেবা | VATX.BD</title>
+    <meta name="description" content="চট্টগ্রামভিত্তিক VATX.BD: সহজে টিডিএস চালান এন্ট্রি, আয়কর ক্যালকুলেটর ২০২৬-২৭, ভ্যাট নিবন্ধন, মূসক ৯.১ ও বাংলা ওসিআর এক জায়গায়।" />
     <link rel="canonical" href="https://vatx.bd/" />
-    <meta property="og:title" content="VATX.BD — Tax & VAT Services in Bangladesh" />
-    <meta property="og:description" content="Trusted tax and VAT advice in Bangladesh. Income tax return, VAT registration, tax calculator and tax advisor services in Chittagong." />
+    <meta property="og:site_name" content="VATX.BD" />
+    <meta property="og:locale" content="bn_BD" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://vatx.bd/" />
-    <title>VATX.BD</title>
-    <script type="application/ld+json">
+    <meta property="og:title" content="আয়কর রিটার্ন, টিডিএস এন্ট্রি ও ভ্যাট সেবা | VATX.BD" />
+    <meta property="og:description" content="১-ক্লিকে এনবিআর টিডিএস চালান ও পরিমাণ এন্ট্রি, ২০২৬-২৭ আয়কর ক্যালকুলেটর, ভ্যাট নিবন্ধন ও মূসক ৯.১ টুলস — চট্টগ্রাম, বাংলাদেশ।" />
+    <meta property="og:image" content="https://vatx.bd/icon-512.png" />
+    <meta property="og:image:alt" content="VATX.BD — Bangladesh Income Tax & VAT Platform" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="আয়কর রিটার্ন, টিডিএস এন্ট্রি ও ভ্যাট সেবা | VATX.BD" />
+    <meta name="twitter:description" content="সহজে টিডিএস চালান এন্ট্রি, আয়কর ক্যালকুলেটর ২০২৬-২৭, ভ্যাট নিবন্ধন ও মূসক ৯.১ রিটার্ন টুলস।" />
+    <meta name="twitter:image" content="https://vatx.bd/icon-512.png" />
+
+    <!-- LocalBusiness / ProfessionalService Schema (Single consistent phone +880-1578-367800; swap email to info@vatx.bd when ready) -->
+    <script id="vatx-localbusiness-jsonld" type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "Organization",
-      "name": "vatx.bd",
+      "@type": ["ProfessionalService", "LocalBusiness"],
+      "@id": "https://vatx.bd/#business",
+      "name": "VATX.BD",
       "url": "https://vatx.bd/",
-      "telephone": "+8801578367800",
+      "image": "https://vatx.bd/icon-512.png",
+      "telephone": "+880-1578-367800",
       "email": "vatx.bd@gmail.com",
       "founder": { "@type": "Person", "name": "S M Sihabul Islam" },
       "address": {
@@ -37,159 +50,239 @@
         "postalCode": "4000",
         "addressCountry": "BD"
       },
+      "areaServed": [
+        { "@type": "AdministrativeArea", "name": "Chittagong" },
+        { "@type": "Country", "name": "Bangladesh" }
+      ],
+      "serviceType": [
+        "Income Tax Return Filing (Bangladesh)",
+        "VAT Registration (BIN)",
+        "Mushak 9.1 Monthly VAT Return",
+        "TDS & VDS Challan Auto-Entry and Verification",
+        "Bangladesh Tax & VAT Advisory"
+      ],
       "sameAs": [
         "https://www.facebook.com/people/vatX/61566725091657/",
         "https://github.com/shihab71284"
       ]
     }
     </script>
-    <script type="application/ld+json">
+
+    <!-- FAQPage Schema (Synchronized dynamically from src/data/faqData.ts so visible accordion & JSON-LD match verbatim) -->
+    <!-- [VERIFY against Finance Act 2026 and NBR guidance] -->
+    <script id="vatx-faq-jsonld" type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
+      "@id": "https://vatx.bd/#faq",
+      "dateModified": "2026-11-24",
       "mainEntity": [
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-what-is-vatx-bd-en",
           "inLanguage": "en",
           "name": "What is vatx.bd?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "vatx.bd is a Bangladesh VAT and tax platform based in Chittagong. It brings together VAT and income tax tools and services — including a VAT calculator, income tax return and VAT registration support, Mushak 9.1-related tools, document OCR, challan verification and NBR filing automation — in one place at https://vatx.bd/."
+            "inLanguage": "en",
+            "dateModified": "2026-11-24",
+            "text": "vatx.bd is a Bangladesh VAT and tax platform based in Chittagong that brings income tax return tools, VAT registration guidance, Mushak 9.1 utilities, document OCR, challan verification, and NBR filing automation into one place. Users across Bangladesh can access free interactive calculators and browser scripts at https://vatx.bd/ alongside advisory guidance for compliance under Bangladesh tax and VAT laws. Legal basis: Income Tax Act, 2023; VAT & Supplementary Duty Act, 2012."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-what-is-vatx-bd-bn",
           "inLanguage": "bn",
           "name": "vatx.bd কী?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "vatx.bd হলো চট্টগ্রামভিত্তিক বাংলাদেশের ভ্যাট ও কর প্ল্যাটফর্ম। এখানে ভ্যাট ক্যালকুলেটর, আয়কর রিটার্ন ও ভ্যাট নিবন্ধন সহায়তা, মুসক ৯.১ সংক্রান্ত টুল, ডকুমেন্ট OCR, চালান যাচাই এবং NBR ফাইলিং অটোমেশনসহ ভ্যাট ও আয়করের টুল ও সেবা এক জায়গায় পাওয়া যায় — https://vatx.bd/"
+            "inLanguage": "bn",
+            "dateModified": "2026-11-24",
+            "text": "vatx.bd হলো চট্টগ্রামভিত্তিক বাংলাদেশের একটি ভ্যাট ও আয়কর প্ল্যাটফর্ম, যেখানে আয়কর রিটার্ন ও ভ্যাট নিবন্ধন সহায়তা, মূসক ৯.১ টুল, ডকুমেন্ট OCR, চালান যাচাই এবং এনবিআর ফাইলিং অটোমেশন এক জায়গায় পাওয়া যায়। বাংলাদেশের ব্যক্তি ও প্রাতিষ্ঠানিক করদাতারা https://vatx.bd/ থেকে বিনামূল্যে আয়কর ও ভ্যাট ক্যালকুলেটর, টিডিএস অটো-এন্ট্রি স্ক্রিপ্ট এবং আইনভিত্তিক তথ্য ব্যবহার করতে পারেন। আইনি সূত্র: আয়কর আইন, ২০২৩; মূল্য সংযোজন কর ও সম্পূরক শুল্ক আইন, ২০১২."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-vat-tools-en",
           "inLanguage": "en",
           "name": "What VAT tools does vatx.bd offer?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The site includes a VAT Calculator for working out VAT amounts, Critical VAT (9.1) tools related to the monthly Mushak 9.1 VAT return, a tariff calculator, an HS Code Finder, and batch invoice OCR for extracting data from invoices and VAT documents such as Mushak 6.3."
+            "inLanguage": "en",
+            "dateModified": "2026-11-24",
+            "text": "vatx.bd offers a Bangladesh VAT Calculator (standard 15% and truncated rates), Mushak 9.1 monthly VAT return tools, an HS Code Finder, a Customs Tariff Calculator, and Batch Invoice OCR for Mushak 6.3 documents. Businesses can also verify BIN status and treasury e-challans, track vendor VDS (Mushak 6.6), and organize monthly input-output VAT records in one consolidated VAT & Mushak Studio. Legal basis: VAT & Supplementary Duty Act, 2012 (Sections 15, 46, 64)."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-vat-tools-bn",
           "inLanguage": "bn",
           "name": "vatx.bd-তে কী কী ভ্যাট টুল আছে?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "সাইটে ভ্যাটের পরিমাণ হিসাবের জন্য ভ্যাট ক্যালকুলেটর, মাসিক মুসক ৯.১ ভ্যাট রিটার্ন সংক্রান্ত Critical VAT (9.1) টুল, ট্যারিফ ক্যালকুলেটর, HS Code Finder এবং চালানপত্র ও মুসক ৬.৩-এর মতো ভ্যাট ডকুমেন্ট থেকে তথ্য তোলার জন্য ব্যাচ ইনভয়েস OCR রয়েছে।"
+            "inLanguage": "bn",
+            "dateModified": "2026-11-24",
+            "text": "vatx.bd-তে ১৫% আদর্শ ও হ্রাসকৃত হারের ভ্যাট ক্যালকুলেটর, মাসিক মূসক ৯.১ রিটার্ন টুল, এইচএস কোড ফাইন্ডার, কাস্টমস ট্যারিফ ক্যালকুলেটর এবং মূসক ৬.৩ ও ইনভয়েসের জন্য ব্যাচ ইনভয়েস OCR রয়েছে। পাশাপাশি ভ্যাট ও মূসক স্টুডিও থেকে বিআইএন ও ট্রেজারি ই-চালান যাচাই এবং ভেন্ডর ভিডিএস (মূসক ৬.৬) হিসাব সংরক্ষণ করা যায়। আইনি সূত্র: মূল্য সংযোজন কর ও সম্পূরক শুল্ক আইন, ২০১২ (ধারা ১৫, ৪৬, ৬৪)."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-nbr-script-markup-en",
           "inLanguage": "en",
-          "name": "What is the NBR Script from Markup Text feature?",
+          "name": "What is the Easy TDS Challan & Amount Entry (NBR Script from Markup) feature?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "It converts a Markdown table, OCR text, or an uploaded salary tax certificate (PDF, DOCX, XLSX or image) into the NBR Private Salary 7-column ledger format and generates a browser script that helps fill the source-tax private salary ledger on the NBR portal (ledger.etaxnbr.gov.bd). Always verify challan numbers and amounts against your original documents before using a generated script, as OCR can make mistakes."
+            "inLanguage": "en",
+            "dateModified": "2026-11-24",
+            "text": "It converts a Markdown table, OCR text, or uploaded salary tax certificate (PDF, DOCX, XLSX, or image) into the 7-column NBR Private Salary Ledger format and generates a browser script to auto-fill ledger.etaxnbr.gov.bd. This eliminates repetitive manual typing for 12-month source-tax challans. Always verify every extracted challan number, deposit date, and tax amount against your original documents before running a generated script, as OCR can make mistakes. Legal basis: Income Tax Act, 2023 (TDS Withholding & Credit Verification u/s 86–140); NBR e-Tax Portal (ledger.etaxnbr.gov.bd)."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-nbr-script-markup-bn",
           "inLanguage": "bn",
-          "name": "NBR Script from Markup Text ফিচারটি কী?",
+          "name": "সহজে টিডিএস চালান ও পরিমাণ এন্ট্রি (NBR স্ক্রিপ্ট) ফিচারটি কী?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "এটি মার্কডাউন টেবিল, OCR টেক্সট অথবা আপলোড করা বেতন কর সার্টিফিকেট (PDF, DOCX, XLSX বা ছবি) থেকে NBR প্রাইভেট স্যালারি ৭-কলাম লেজার ফরম্যাট তৈরি করে এবং NBR পোর্টালে (ledger.etaxnbr.gov.bd) উৎসে করের প্রাইভেট স্যালারি লেজার পূরণে সহায়ক ব্রাউজার স্ক্রিপ্ট তৈরি করে। OCR-এ ভুল হতে পারে, তাই তৈরি স্ক্রিপ্ট ব্যবহারের আগে চালান নম্বর ও টাকার অংক মূল ডকুমেন্টের সঙ্গে মিলিয়ে নিন।"
+            "inLanguage": "bn",
+            "dateModified": "2026-11-24",
+            "text": "এটি মার্কডাউন টেবিল, OCR টেক্সট বা আপলোড করা স্যালারি ট্যাক্স সার্টিফিকেট (PDF, DOCX, XLSX বা ছবি) থেকে NBR প্রাইভেট স্যালারি ৭-কলাম লেজার তৈরি করে এবং ledger.etaxnbr.gov.bd পোর্টালে অটো-ফিল করার ব্রাউজার স্ক্রিপ্ট বানিয়ে দেয়। এর ফলে ১২ মাসের উৎসে করের চালান হাতে টাইপ করার ঝামেলা কমে। তবে OCR-এ ভুল হতে পারে বলে স্ক্রিপ্ট চালানোর আগে চালান নম্বর, তারিখ ও টাকার অংক মূল কাগজের সঙ্গে মিলিয়ে নিন। আইনি সূত্র: আয়কর আইন, ২০২৩ (উৎসে কর ধারা ৮৬–১৪০); এনবিআর ই-ট্যাক্স পোর্টাল (ledger.etaxnbr.gov.bd)."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-income-tax-deadline-2026-27-en",
           "inLanguage": "en",
           "name": "What is the income tax return filing deadline for 2026-27?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "For the 2026-27 assessment year, filing by 31 December 2026 carries no additional tax. From 1 January 2027 an additional tax of 2% of the tax payable applies (minimum Tk 3,000), rising to 5% (minimum Tk 5,000) from 1 April 2027. The tax-free limit is Tk 400,000, and e-Return filing is mandatory for most individuals via the NBR portal at etaxnbr.gov.bd. This is general filing information only, not tax advice; figures are per the Finance Act 2026 and NBR e-Return guidance."
+            "inLanguage": "en",
+            "dateModified": "2026-11-24",
+            "text": "For the 2026-27 assessment year, filing by 31 December 2026 carries no additional tax; from 1 January 2027 a 2% additional tax applies (minimum Tk 3,000), rising to 5% (minimum Tk 5,000) from 1 April 2027. The general tax-free income limit is Tk 400,000, and e-Return filing is mandatory for most individuals via the NBR portal at etaxnbr.gov.bd. This is general filing information only, not formal tax advice. Legal basis: Finance Act 2026 [VERIFY: official gazette & NBR e-Return notification]; Income Tax Act, 2023."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-income-tax-deadline-2026-27-bn",
           "inLanguage": "bn",
           "name": "২০২৬-২৭ করবর্ষে আয়কর রিটার্ন দাখিলের শেষ তারিখ কবে?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "২০২৬-২৭ করবর্ষে ৩১ ডিসেম্বর ২০২৬-এর মধ্যে রিটার্ন দিলে কোনো অতিরিক্ত কর লাগবে না। ১ জানুয়ারি ২০২৭ থেকে প্রদেয় করের ২% অতিরিক্ত কর প্রযোজ্য (সর্বনিম্ন ৩,০০০ টাকা), যা ১ এপ্রিল ২০২৭ থেকে বেড়ে ৫% হবে (সর্বনিম্ন ৫,০০০ টাকা)। করমুক্ত সীমা ৪,০০,০০০ টাকা এবং অধিকাংশ ব্যক্তির জন্য NBR পোর্টাল etaxnbr.gov.bd-তে e-Return দাখিল বাধ্যতামূলক। এটি সাধারণ তথ্য মাত্র, কর পরামর্শ নয়; তথ্যগুলো অর্থ আইন ২০২৬ ও NBR e-Return নির্দেশনা অনুযায়ী।"
+            "inLanguage": "bn",
+            "dateModified": "2026-11-24",
+            "text": "২০২৬-২৭ করবর্ষে ৩১ ডিসেম্বর ২০২৬-এর মধ্যে রিটার্ন দিলে কোনো অতিরিক্ত কর লাগবে না; ১ জানুয়ারি ২০২৭ থেকে প্রদেয় করের ২% (সর্বনিম্ন ৩,০০০ টাকা) এবং ১ এপ্রিল ২০২৭ থেকে ৫% (সর্বনিম্ন ৫,০০০ টাকা) অতিরিক্ত কর প্রযোজ্য। সাধারণ করমুক্ত আয়সীমা ৪,০০,০০০ টাকা এবং অধিকাংশ ব্যক্তির জন্য NBR পোর্টাল etaxnbr.gov.bd-তে ই-রিটার্ন দাখিল বাধ্যতামূলক। এটি সাধারণ তথ্য মাত্র, আনুষ্ঠানিক কর পরামর্শ নয়। আইনি সূত্র: অর্থ আইন ২০২৬ [VERIFY: গেজেট ও এনবিআর ই-রিটার্ন প্রজ্ঞাপন]; আয়কর আইন, ২০২৩."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-verify-tax-challan-en",
           "inLanguage": "en",
           "name": "Can I verify a tax challan on vatx.bd?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. vatx.bd includes a Challan Verify tool for checking e-challan details, alongside TDS and VDS trackers and a compliance calendar to help you keep track of deposits and filing deadlines."
+            "inLanguage": "en",
+            "dateModified": "2026-11-24",
+            "text": "Yes, vatx.bd includes a Challan & BIN Checker tool for checking automated treasury e-challan details alongside TDS and VDS trackers. You can also use the Compliance Calendar to track monthly deposit dates and return deadlines so treasury payments match your Mushak 9.1 and Income Tax returns. Legal basis: Income Tax Act, 2023 (A-Challan / Tax Credit Verification); VAT & Supplementary Duty Act, 2012."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-verify-tax-challan-bn",
           "inLanguage": "bn",
           "name": "vatx.bd-তে কি কর চালান যাচাই করা যায়?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "হ্যাঁ। vatx.bd-তে ই-চালানের তথ্য যাচাইয়ের জন্য Challan Verify টুল রয়েছে। পাশাপাশি জমা ও দাখিলের সময়সীমা মনে রাখতে TDS ও VDS ট্র্যাকার এবং কমপ্লায়েন্স ক্যালেন্ডারও আছে।"
+            "inLanguage": "bn",
+            "dateModified": "2026-11-24",
+            "text": "হ্যাঁ, vatx.bd-তে ই-চালান ও বিআইএন যাচাইয়ের টুল রয়েছে, পাশাপাশি টিডিএস ও ভিডিএস ট্র্যাকার ব্যবহার করা যায়। এছাড়া কমপ্লায়েন্স ক্যালেন্ডার ব্যবহার করে মাসিক কর জমা ও রিটার্ন দাখিলের সময়সীমা মনে রাখা যায় যাতে চালানের তথ্য মূসক ৯.১ ও আয়কর রিটার্নের সাথে সঠিকভাবে মিলে যায়। আইনি সূত্র: আয়কর আইন, ২০২৩ (এ-চালান ও কর ক্রেডিট যাচাই); মূসক ও সম্পূরক শুল্ক আইন, ২০১২."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-ocr-document-tools-en",
           "inLanguage": "en",
           "name": "What OCR and document tools are available?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "vatx.bd offers free Bengali OCR, Smart OCR and batch invoice OCR, plus a Document Centre. You can upload documents such as invoices, Mushak 6.3 forms, salary certificates and TDS certificates, and the tools extract the key figures — for example challan numbers, dates and tax amounts — into editable tables you can review before use."
+            "inLanguage": "en",
+            "dateModified": "2026-11-24",
+            "text": "vatx.bd provides Chandra Structured OCR, Free Bengali OCR, Batch Invoice OCR, a PDF Document Scanner, and a Document Centre for tax and VAT paperwork. Uploading invoices, Mushak 6.3 forms, salary certificates, or TDS certificates extracts challan numbers, dates, and tax amounts into editable tables you can verify before exporting to NBR scripts. Legal basis: VAT & Supplementary Duty Act, 2012 (Form Mushak 6.3, 6.6); Income Tax Act, 2023 (Salary & TDS Certificates)."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-ocr-document-tools-bn",
           "inLanguage": "bn",
           "name": "কী কী OCR ও ডকুমেন্ট টুল পাওয়া যায়?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "vatx.bd-তে ফ্রি বাংলা OCR, Smart OCR ও ব্যাচ ইনভয়েস OCR এবং একটি ডকুমেন্ট সেন্টার রয়েছে। ইনভয়েস, মুসক ৬.৩ ফরম, বেতন সার্টিফিকেট ও TDS সার্টিফিকেটের মতো ডকুমেন্ট আপলোড করলে টুলগুলো চালান নম্বর, তারিখ ও করের অংকের মতো গুরুত্বপূর্ণ তথ্য তুলে সম্পাদনাযোগ্য টেবিলে সাজিয়ে দেয়, যা ব্যবহারের আগে যাচাই করে নেওয়া যায়।"
+            "inLanguage": "bn",
+            "dateModified": "2026-11-24",
+            "text": "vatx.bd-তে চন্দ্রা স্ট্রাকচার্ড OCR, ফ্রি বাংলা OCR, ব্যাচ ইনভয়েস OCR, পিডিএফ স্ক্যানার এবং ডকুমেন্ট সেন্টার রয়েছে। ইনভয়েস, মূসক ৬.৩ ফরম, স্যালারি সার্টিফিকেট বা টিডিএস সার্টিফিকেট আপলোড করলে চালান নম্বর, তারিখ ও করের অংক সম্পাদনাযোগ্য টেবিলে চলে আসে, যা যাচাই করে সরাসরি এনবিআর স্ক্রিপ্টে পাঠানো যায়। আইনি সূত্র: মূসক ও সম্পূরক শুল্ক আইন, ২০১২ (মূসক ৬.৩ ও ৬.৬); আয়কর আইন, ২০২৩ (স্যালারি ও টিডিএস সার্টিফিকেট)."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-bangla-interface-en",
           "inLanguage": "en",
           "name": "Is vatx.bd available in Bangla?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. The vatx.bd interface is bilingual — you can switch between English and Bangla (বাংলা) — and key tools include Bangla guidance, such as step-by-step instructions for the NBR salary ledger script."
+            "inLanguage": "en",
+            "dateModified": "2026-11-24",
+            "text": "Yes, vatx.bd is fully bilingual and defaults to Bangla (বাংলা) with a one-click toggle to English in the top navigation bar. Core tools including the AY 2026-27 Income Tax Calculator, VAT & Mushak Studio, and step-by-step NBR TDS Challan Auto-Entry guides are written in clear Bangla and English. Legal basis: VATX.BD Bilingual Interface."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-bangla-interface-bn",
           "inLanguage": "bn",
           "name": "vatx.bd কি বাংলায় ব্যবহার করা যায়?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "হ্যাঁ। vatx.bd-এর ইন্টারফেস দ্বিভাষিক — ইংরেজি ও বাংলা দুটোতেই ব্যবহার করা যায় — এবং প্রধান টুলগুলোতে বাংলায় নির্দেশনা রয়েছে, যেমন NBR স্যালারি লেজার স্ক্রিপ্টের ধাপে ধাপে নির্দেশনা।"
+            "inLanguage": "bn",
+            "dateModified": "2026-11-24",
+            "text": "হ্যাঁ, vatx.bd সম্পূর্ণ দ্বিভাষিক এবং ডিফল্টভাবে বাংলায় চালু হয়; উপরের বাটন থেকে ১-ক্লিকে ইংরেজিতেও পরিবর্তন করা যায়। ২০২৬-২৭ আয়কর ক্যালকুলেটর, ভ্যাট ও মূসক স্টুডিও এবং ধাপে ধাপে এনবিআর টিডিএস চালান এন্ট্রি নির্দেশনাসহ মূল সকল টুলই বাংলায় রয়েছে। আইনি সূত্র: VATX.BD দ্বিভাষিক ইন্টারফেস."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-contact-vatx-bd-en",
           "inLanguage": "en",
           "name": "How can I contact vatx.bd?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "You can reach vatx.bd at 114, Alkaran, GPO, Kotowali, Chittagong, 4000; by phone at +8801578-367800; or by email at vatx.bd@gmail.com. For current service details, please see https://vatx.bd/."
+            "inLanguage": "en",
+            "dateModified": "2026-11-24",
+            "text": "You can reach vatx.bd at 114, Alkaran, GPO, Kotowali, Chittagong 4000, by phone at +880-1578-367800, or by email at vatx.bd@gmail.com. For tax return filing support, VAT registration (BIN), or Mushak 9.1 advisory in Chittagong and across Bangladesh, visit https://vatx.bd/ or message via WhatsApp. Legal basis: VATX.BD Chittagong Office Contact."
           }
         },
         {
           "@type": "Question",
+          "@id": "https://vatx.bd/#faq-contact-vatx-bd-bn",
           "inLanguage": "bn",
           "name": "vatx.bd-এর সঙ্গে যোগাযোগ করব কীভাবে?",
+          "dateModified": "2026-11-24",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "ঠিকানা: ১১৪, আলকরন, জিপিও, কোতোয়ালি, চট্টগ্রাম, ৪০০০। ফোন: +8801578-367800। ইমেইল: vatx.bd@gmail.com। সেবার হালনাগাদ বিবরণের জন্য https://vatx.bd/ দেখুন।"
+            "inLanguage": "bn",
+            "dateModified": "2026-11-24",
+            "text": "ঠিকানা: ১১৪, আলকরন, জিপিও, কোতোয়ালি, চট্টগ্রাম, ৪০০০; ফোন: +880-1578-367800; ইমেইল: vatx.bd@gmail.com। চট্টগ্রামসহ সারা বাংলাদেশে আয়কর রিটার্ন, ভ্যাট নিবন্ধন (বিআইএন) বা মূসক ৯.১ সংক্রান্ত সেবার জন্য https://vatx.bd/ দেখুন অথবা হোয়াটসঅ্যাপে যোগাযোগ করুন। আইনি সূত্র: VATX.BD চট্টগ্রাম অফিস যোগাযোগ."
           }
         }
       ]
@@ -197,23 +290,49 @@
     </script>
   </head>
   <body>
-    <section id="tax-deadline-2026-27" style="background:#0b3d2e;color:#ffffff;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:16px 20px;text-align:center;">
-      <h2 style="margin:0 0 6px;font-size:18px;line-height:1.4;">Income Tax Return 2026&ndash;27 &mdash; File by 31 December 2026</h2>
-      <p style="margin:0 0 8px;font-size:15px;line-height:1.6;">File your return by <strong>31 December 2026</strong> and pay no additional tax. From <strong>1 January 2027</strong>, an additional tax of <strong>2%</strong> of the tax payable applies (minimum Tk 3,000), rising to <strong>5%</strong> (minimum Tk 5,000) from <strong>1 April 2027</strong>. The tax-free limit is <strong>Tk 400,000</strong>.</p>
-      <p style="margin:0;font-size:15px;line-height:1.6;">e-Return filing is mandatory for most individuals &mdash; file at <a href="https://etaxnbr.gov.bd" target="_blank" rel="noopener" style="color:#ffd166;font-weight:700;">etaxnbr.gov.bd</a> (NBR official portal).</p>
-      <p style="margin:8px 0 0;font-size:12px;line-height:1.5;opacity:.85;">General filing information only, not tax advice. Figures per the Finance Act 2026 and NBR e-Return guidance.</p>
-    </section>
+    <!-- Primary React Application Root: H1 renders first inside <main>, followed by H2 Deadline Notice -->
     <div id="root"></div>
+
+    <!-- Crawler & Zero-JS Fallback (H1 strictly precedes H2 deadline notice) -->
+    <!-- [VERIFY against Finance Act 2026 and NBR guidance] -->
     <noscript>
-      <h1>vatx.bd — Tax &amp; VAT Services in Bangladesh</h1>
-      <p>Income tax return, VAT registration, tax calculator and tax advisor services in Chittagong, Bangladesh.</p>
-      <p>Address: 114, Alkaran, GPO, Kotowali, Chittagong, 4000. Phone: +8801578-367800. Email: vatx.bd@gmail.com.</p>
+      <main style="max-width:860px;margin:24px auto;padding:0 20px;font-family:'Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif;line-height:1.6;">
+        <h1>বাংলাদেশে আয়কর রিটার্ন, টিডিএস চালান এন্ট্রি ও ভ্যাট নিবন্ধন সেবা — VATX.BD</h1>
+        <section id="tax-deadline-2026-27-static">
+          <h2>আয়কর রিটার্ন ২০২৬–২৭ — ৩১ ডিসেম্বর ২০২৬-এর মধ্যে দাখিল করুন (সর্বশেষ পর্যালোচনা: ২০২৬-১১-২৪)</h2>
+          <p><strong>৩১ ডিসেম্বর ২০২৬</strong>-এর মধ্যে রিটার্ন দাখিল করলে কোনো অতিরিক্ত কর লাগবে না। <strong>১ জানুয়ারি ২০২৭</strong> থেকে প্রদেয় করের <strong>২%</strong> অতিরিক্ত কর (সর্বনিম্ন ৳৩,০০০) এবং <strong>১ এপ্রিল ২০২৭</strong> থেকে <strong>৫%</strong> (সর্বনিম্ন ৳৫,০০০) প্রযোজ্য হবে। সাধারণ করমুক্ত আয়সীমা <strong>৳৪,০০,০০০</strong>। অধিকাংশ ব্যক্তি করদাতার জন্য ই-রিটার্ন দাখিল বাধ্যতামূলক — দাখিল করুন <a href="https://etaxnbr.gov.bd" target="_blank" rel="noopener">etaxnbr.gov.bd</a>।</p>
+          <p>সাধারণ তথ্য মাত্র, আনুষ্ঠানিক কর পরামর্শ নয়। তথ্যসমূহ অর্থ আইন ২০২৬ ও এনবিআর ই-রিটার্ন নির্দেশনা অনুযায়ী।</p>
+        </section>
+        <section>
+          <h2>আয়কর ও ভ্যাট ক্যালকুলেটর সারসংক্ষেপ</h2>
+          <p>করবর্ষ ২০২৬-২৭ সাধারণ করদাতা স্ল্যাব: প্রথম ৳৪,০০,০০০ (০%), পরবর্তী ৳৩,০০,০০০ (১০%), পরবর্তী ৳৪,০০,০০০ (১৫%), পরবর্তী ৳৫,০০,০০০ (২০%), পরবর্তী ৳২০,০০,০০০ (২৫%), অবশিষ্ট (৩০%)। আদর্শ ভ্যাট হার ১৫% (মূসক ও সম্পূরক শুল্ক আইন, ২০১২)।</p>
+        </section>
+        <p>পর্যালোচনা: [ADVISER NAME], [CREDENTIALS], নিবন্ধন নং: [REGISTRATION NUMBER]। ঠিকানা: ১১৪, আলকরন, জিপিও, কোতোয়ালি, চট্টগ্রাম ৪০০০। ফোন: +880-1578-367800। ইমেইল: vatx.bd@gmail.com।</p>
+      </main>
     </noscript>
+
     <script type="module" src="/src/main.tsx"></script>
     <a href="https://wa.me/8801578367800?text=%E0%A6%86%E0%A6%B8%E0%A6%B8%E0%A6%BE%E0%A6%B2%E0%A6%BE%E0%A6%AE%E0%A7%81%20%E0%A6%86%E0%A6%B2%E0%A6%BE%E0%A6%87%E0%A6%95%E0%A7%81%E0%A6%AE%2C%20vatx.bd%20%E0%A6%A5%E0%A7%87%E0%A6%95%E0%A7%87%20%E0%A6%B8%E0%A6%BE%E0%A6%B9%E0%A6%BE%E0%A6%AF%E0%A7%8D%E0%A6%AF%20%E0%A6%9A%E0%A6%BE%E0%A6%87%E0%A5%A4" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" style="position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;background:#25D366;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:9999;"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a>
     <script>
+      if ('caches' in window) {
+        caches.keys().then((keys) => {
+          const hadStale = keys.includes('pwa-cache-v1');
+          return Promise.all(
+            keys.filter((k) => k === 'pwa-cache-v1').map((k) => caches.delete(k))
+          ).then(() => {
+            if (hadStale && !sessionStorage.getItem('vatx_sw_v2_reloaded')) {
+              sessionStorage.setItem('vatx_sw_v2_reloaded', '1');
+              window.location.reload();
+            }
+          });
+        });
+      }
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').then((reg) => {
+            reg.update().catch(() => {});
+          }).catch(() => {});
+        });
       }
     </script>
   </body>

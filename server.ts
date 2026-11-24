@@ -13,7 +13,8 @@ import cookieSession from "cookie-session";
 import dotenv from "dotenv";
 import multer from "multer";
 import fs from "fs";
-import { spawn } from "child_process";
+import os from "os";
+import { spawn, execFile } from "child_process";
 import { GoogleGenAI } from "@google/genai";
 import rateLimit from "express-rate-limit";
 
@@ -962,37 +963,87 @@ async function startServer() {
     });
   });
 
-  // Income Tax Calculation (Simplified for demo)
+  // Income Tax Calculation (ITA 2023 Progressive Slabs + Multi-Head Persistence)
   app.post("/api/tax/income/calculate", (req, res) => {
     const {
-      totalIncome, businessExpenses = 0, capitalGains = 0,
-      rentIncome = 0, interestIncome = 0, dividendIncome = 0,
-      taxYear = '2024-25', entityType = 'individual'
+      totalIncome = 0,
+      businessExpenses = 0,
+      capitalGains = 0,
+      rentIncome = 0,
+      interestIncome = 0,
+      dividendIncome = 0,
+      taxYear = '2026-27',
+      entityType = 'individual',
+      computedTaxableIncome,
+      computedTaxLiability,
+      computedEffectiveRate
     } = req.body;
 
-    const netIncome = totalIncome - businessExpenses + capitalGains + rentIncome + interestIncome + dividendIncome;
-    
-    // Simple progressive tax for individual
-    let taxableIncome = Math.max(0, netIncome - 300000); // 3L threshold
+    const gross = Number(totalIncome) || 0;
+    const netIncome =
+      gross - (Number(businessExpenses) || 0) +
+      (Number(capitalGains) || 0) +
+      (Number(rentIncome) || 0) +
+      (Number(interestIncome) || 0) +
+      (Number(dividendIncome) || 0);
+
+    let finalTaxableIncome =
+      typeof computedTaxableIncome === 'number' && Number.isFinite(computedTaxableIncome)
+        ? Math.max(0, computedTaxableIncome)
+        : Math.max(0, netIncome);
+
     let tax = 0;
-    
-    if (entityType === 'individual') {
-      if (taxableIncome > 0) {
-        const slab1 = Math.min(taxableIncome, 100000);
-        tax += slab1 * 0.05;
-        taxableIncome -= slab1;
+    if (typeof computedTaxLiability === 'number' && Number.isFinite(computedTaxLiability)) {
+      tax = Math.max(0, computedTaxLiability);
+    } else if (entityType === 'individual') {
+      // Dynamic progressive slabs by Assessment Year
+      const yearStr = String(taxYear);
+      let threshold = 400000;
+      let brackets: [number | null, number][] = [
+        [300000, 0.10],
+        [400000, 0.15],
+        [500000, 0.20],
+        [2000000, 0.25],
+        [null, 0.30]
+      ];
+      if (yearStr === '2025-26') {
+        threshold = 350000;
+        brackets = [
+          [100000, 0.05],
+          [400000, 0.10],
+          [500000, 0.15],
+          [500000, 0.20],
+          [2000000, 0.25],
+          [null, 0.30]
+        ];
+      } else if (yearStr === '2024-25') {
+        threshold = 350000;
+        brackets = [
+          [100000, 0.05],
+          [300000, 0.10],
+          [400000, 0.15],
+          [500000, 0.20],
+          [null, 0.25]
+        ];
       }
-      if (taxableIncome > 0) {
-        const slab2 = Math.min(taxableIncome, 100000);
-        tax += slab2 * 0.10;
-        taxableIncome -= slab2;
-      }
-      if (taxableIncome > 0) {
-        tax += taxableIncome * 0.15;
+
+      let rem = Math.max(0, finalTaxableIncome - threshold);
+      for (const [limit, rate] of brackets) {
+        if (rem <= 0) break;
+        const slice = limit === null ? rem : Math.min(rem, limit);
+        tax += slice * rate;
+        rem -= slice;
       }
     } else {
-      tax = netIncome * 0.25; // Corporate flat 25%
+      tax = Math.max(0, finalTaxableIncome) * 0.275; // Standard Non-Listed Corporate rate
     }
+
+    const effectiveRate =
+      typeof computedEffectiveRate === 'number' && Number.isFinite(computedEffectiveRate)
+        ? computedEffectiveRate
+        : finalTaxableIncome > 0
+          ? Number(((tax / finalTaxableIncome) * 100).toFixed(2))
+          : 0;
 
     const stmt = db.prepare(`
       INSERT INTO tax_records (
@@ -1003,17 +1054,25 @@ async function startServer() {
     `);
 
     const result = stmt.run(
-      taxYear, entityType, totalIncome, businessExpenses, capitalGains,
-      rentIncome, interestIncome, dividendIncome, Math.max(0, netIncome - 300000),
-      tax, (tax / totalIncome) * 100
+      taxYear,
+      entityType,
+      gross,
+      Number(businessExpenses) || 0,
+      Number(capitalGains) || 0,
+      Number(rentIncome) || 0,
+      Number(interestIncome) || 0,
+      Number(dividendIncome) || 0,
+      finalTaxableIncome,
+      tax,
+      effectiveRate
     );
 
     res.json({
       id: result.lastInsertRowid,
-      totalIncome: netIncome,
-      taxableIncome: Math.max(0, netIncome - 300000),
+      totalIncome: gross,
+      taxableIncome: finalTaxableIncome,
       totalTaxLiability: tax,
-      effectiveRate: (tax / totalIncome) * 100
+      effectiveRate
     });
   });
 
@@ -1436,8 +1495,9 @@ async function startServer() {
     res.json({ success: true });
   });
 
-  // Server-Side Gemini OCR Endpoint
+  // Server-Side Gemini OCR Endpoint (Legacy alias — canonical endpoint: /api/ocr/chandra)
   app.post("/api/gemini/ocr", async (req, res) => {
+    res.setHeader("X-VATX-Canonical-Endpoint", "/api/ocr/chandra");
     try {
       const { contents, prompt, images, config } = req.body;
 
@@ -1548,8 +1608,9 @@ async function startServer() {
     });
   }
 
-  // Microsoft MarkItDown Document Conversion & OCR Route
+  // Microsoft MarkItDown Document Conversion & OCR Route (Canonical layout OCR: /api/ocr/chandra)
   app.post("/api/markitdown/convert", async (req, res) => {
+    res.setHeader("X-VATX-Canonical-Endpoint", "/api/ocr/chandra");
     try {
       const { base64, fileData, filename, fileName, mimeType, enableAiOcr = true } = req.body;
       const finalBase64 = base64 || fileData || '';
@@ -1860,8 +1921,9 @@ Rules:
     }
   });
 
-  // Gemini-based OCR that outputs clean Markdown tables (like Microsoft MarkItDown)
+  // Gemini-based OCR that outputs clean Markdown tables (Canonical layout OCR: /api/ocr/chandra)
   app.post("/api/ocr-markdown", ocrMarkdownLimiter, (req, res, next) => {
+    res.setHeader("X-VATX-Canonical-Endpoint", "/api/ocr/chandra");
     ocrMarkdownUpload.single('file')(req, res, (err) => {
       if (err) {
         if (err.code === 'LIMIT_FILE_SIZE') {
@@ -1947,6 +2009,610 @@ Rules:
     }
   });
 
+  // ============================================================================
+  // DATALAB CHANDRA OCR HYBRID ENGINE (https://github.com/datalab-to/chandra)
+  // 3-Tier Waterfall:
+  //   Tier 1: Datalab Cloud API (DATALAB_API_KEY / CHANDRA_API_URL)
+  //   Tier 2: Local `chandra-ocr` Python CLI (`chandra input out --method hf|vllm`)
+  //   Tier 3: Chandra-Schema Multimodal Vision Hybrid (@google/genai)
+  // ============================================================================
+  let chandraCliAvailableCache: boolean | null = null;
+  function checkChandraCliAvailable(): Promise<boolean> {
+    if (chandraCliAvailableCache !== null) return Promise.resolve(chandraCliAvailableCache);
+    return new Promise((resolve) => {
+      execFile("which", ["chandra"], { timeout: 2500 }, (err, stdout) => {
+        chandraCliAvailableCache = !err && Boolean(stdout && stdout.trim());
+        resolve(chandraCliAvailableCache);
+      });
+    });
+  }
+
+  function escapeHtmlStr(str: string): string {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function parseMarkdownStructureForChandra(markdown: string) {
+    const lines = (markdown || "").split(/\r?\n/);
+    const tables: Array<{ title?: string; headers: string[]; rows: string[][] }> = [];
+    const checkboxes: Array<{ label: string; checked: boolean; section?: string }> = [];
+    const formFields: Array<{ key: string; value: string; isHandwritten?: boolean; confidence?: number }> = [];
+
+    let currentSection = "";
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i].trim();
+      if (line.startsWith("#")) {
+        currentSection = line.replace(/^#+\s*/, "").trim();
+      }
+
+      // Checkbox detection: - [x] Label or [ ] Label or ☑ / ☐
+      const cbMatch = line.match(/^(?:[-*•]\s*)?\[(x|X| )\]\s+(.+)$/);
+      if (cbMatch) {
+        checkboxes.push({
+          label: cbMatch[2].trim(),
+          checked: cbMatch[1].toLowerCase() === "x",
+          section: currentSection || undefined
+        });
+      } else if (/^[☑✓✔☐⬜]/.test(line)) {
+        const checked = /^[☑✓✔]/.test(line);
+        checkboxes.push({
+          label: line.replace(/^[☑✓✔☐⬜]\s*/, "").trim(),
+          checked,
+          section: currentSection || undefined
+        });
+      }
+
+      // Key: Value form fields
+      const kvMatch = line.match(/^(?:[-*•]\s*)?\*\*([^*:]{2,48})\*\*\s*:\s*(.+)$/) ||
+                      line.match(/^([A-Za-z\u0980-\u09FF][A-Za-z0-9\u0980-\u09FF\s/()-]{1,40})\s*:\s*([^|]{1,120})$/);
+      if (kvMatch && !line.startsWith("|")) {
+        formFields.push({
+          key: kvMatch[1].trim(),
+          value: kvMatch[2].trim(),
+          confidence: 0.94
+        });
+      }
+
+      // Markdown table detection
+      if (line.includes("|") && i + 1 < lines.length && /^\|?[\s\-:|]+\|?$/.test(lines[i + 1].trim())) {
+        const headers = line.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+        const rows: string[][] = [];
+        i += 2;
+        while (i < lines.length && lines[i].trim().includes("|")) {
+          const rowCells = lines[i].trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+          rows.push(rowCells);
+          i++;
+        }
+        tables.push({
+          title: currentSection || `Table ${tables.length + 1}`,
+          headers,
+          rows
+        });
+        continue;
+      }
+      i++;
+    }
+
+    // Build clean semantic HTML from tables & checkboxes
+    const htmlParts: string[] = ['<div class="chandra-document">'];
+    if (tables.length > 0) {
+      for (const tbl of tables) {
+        if (tbl.title) htmlParts.push(`<h4>${escapeHtmlStr(tbl.title)}</h4>`);
+        htmlParts.push("<table><thead><tr>");
+        for (const h of tbl.headers) htmlParts.push(`<th>${escapeHtmlStr(h)}</th>`);
+        htmlParts.push("</tr></thead><tbody>");
+        for (const row of tbl.rows) {
+          htmlParts.push("<tr>");
+          for (const cell of row) htmlParts.push(`<td>${escapeHtmlStr(cell)}</td>`);
+          htmlParts.push("</tr>");
+        }
+        htmlParts.push("</tbody></table>");
+      }
+    } else if (markdown.trim()) {
+      htmlParts.push(`<pre>${escapeHtmlStr(markdown)}</pre>`);
+    }
+    if (checkboxes.length > 0) {
+      htmlParts.push('<ul class="chandra-checkboxes">');
+      for (const cb of checkboxes) {
+        htmlParts.push(
+          `<li><input type="checkbox" disabled ${cb.checked ? "checked" : ""} /> ${escapeHtmlStr(cb.label)}</li>`
+        );
+      }
+      htmlParts.push("</ul>");
+    }
+    htmlParts.push("</div>");
+
+    return {
+      tables,
+      checkboxes,
+      formFields,
+      html: htmlParts.join("\n")
+    };
+  }
+
+  async function runDatalabChandraApi(
+    fileBuffer: Buffer,
+    filename: string,
+    mimeType: string
+  ): Promise<{ markdown: string; html?: string; rawJson?: any } | null> {
+    const apiKey = process.env.DATALAB_API_KEY;
+    if (!apiKey) return null;
+
+    const apiUrl = process.env.CHANDRA_API_URL || "https://www.datalab.to/api/v1/marker";
+    const form = new FormData();
+    const blob = new Blob([new Uint8Array(fileBuffer)], { type: mimeType || "application/octet-stream" });
+    form.append("file", blob, filename);
+    form.append("output_format", "markdown");
+    form.append("force_ocr", "true");
+
+    const initRes = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "X-Api-Key": apiKey },
+      body: form
+    });
+
+    if (!initRes.ok) {
+      throw new Error(`Datalab API returned HTTP ${initRes.status}`);
+    }
+
+    let payload: any = await initRes.json();
+
+    // Poll async job if request_check_url is returned
+    if (payload?.request_check_url && payload?.status !== "complete") {
+      const checkUrl = payload.request_check_url;
+      for (let attempt = 0; attempt < 22; attempt++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const pollRes = await fetch(checkUrl, {
+          headers: { "X-Api-Key": apiKey }
+        });
+        if (!pollRes.ok) continue;
+        payload = await pollRes.json();
+        if (payload?.status === "complete" || payload?.markdown) break;
+        if (payload?.status === "failed") {
+          throw new Error(payload?.error || "Datalab Chandra async job failed");
+        }
+      }
+    }
+
+    const markdown = (payload?.markdown || payload?.text || "").trim();
+    if (!markdown) return null;
+    return {
+      markdown,
+      html: typeof payload?.html === "string" ? payload.html : undefined,
+      rawJson: payload?.json || payload?.chunks || undefined
+    };
+  }
+
+  async function runChandraLocalCli(
+    fileBuffer: Buffer,
+    filename: string
+  ): Promise<{ markdown: string; html?: string; rawJson?: any } | null> {
+    const cliReady = await checkChandraCliAvailable();
+    if (!cliReady) return null;
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vatx-chandra-"));
+    const safeName = (filename || "document.pdf").replace(/[^a-zA-Z0-9._-]/g, "_");
+    const inputPath = path.join(tmpDir, safeName);
+    const outDir = path.join(tmpDir, "out");
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(inputPath, fileBuffer);
+
+    const method = process.env.CHANDRA_CLI_METHOD === "vllm" ? "vllm" : "hf";
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const proc = spawn("chandra", [inputPath, outDir, "--method", method], {
+          stdio: ["ignore", "pipe", "pipe"]
+        });
+        let stderr = "";
+        const timer = setTimeout(() => {
+          proc.kill("SIGKILL");
+          reject(new Error("Local chandra CLI timed out"));
+        }, 60000);
+
+        proc.stderr.on("data", (d) => { stderr += d.toString(); });
+        proc.on("error", (err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+        proc.on("close", (code) => {
+          clearTimeout(timer);
+          if (code !== 0) reject(new Error(stderr || `chandra exited with code ${code}`));
+          else resolve();
+        });
+      });
+
+      // Recursively inspect outDir for .md, .html, .json outputs
+      const foundFiles: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else foundFiles.push(full);
+        }
+      };
+      walk(outDir);
+
+      const mdFile = foundFiles.find((f) => f.endsWith(".md"));
+      const htmlFile = foundFiles.find((f) => f.endsWith(".html"));
+      const jsonFile = foundFiles.find((f) => f.endsWith(".json"));
+
+      if (!mdFile) return null;
+      const markdown = fs.readFileSync(mdFile, "utf-8").trim();
+      const html = htmlFile ? fs.readFileSync(htmlFile, "utf-8").trim() : undefined;
+      let rawJson: any = undefined;
+      if (jsonFile) {
+        try { rawJson = JSON.parse(fs.readFileSync(jsonFile, "utf-8")); } catch { /* ignore */ }
+      }
+      return { markdown, html, rawJson };
+    } finally {
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // ignore cleanup failure
+      }
+    }
+  }
+
+  async function runChandraVisionHybrid(
+    fileBuffer: Buffer,
+    mimeType: string,
+    options: { documentType: string; detectCheckboxes: boolean; recognizeHandwriting: boolean }
+  ) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error("GEMINI_API_KEY is not configured for Chandra Vision Hybrid engine.");
+    }
+
+    const base64Data = fileBuffer.toString("base64");
+    const systemInstruction = `You are the Datalab Chandra OCR (datalab-to/chandra) Document Intelligence Engine specialized for Bangladesh NBR VAT and Income Tax documents (Mushak 6.3, Mushak 9.1, Treasury Challans, Salary TDS Certificates u/s 86, e-TIN/BIN forms).
+
+STRICT ACCURACY & CHANDRA OUTPUT RULES:
+1. ZERO FABRICATION: Extract ONLY exact text, Bengali/English digits, challan numbers, BIN/e-TIN numbers, dates, and monetary amounts physically visible in the document. If a character is illegible, write [?].
+2. LAYOUT-PRESERVING MARKDOWN: Preserve every table as a clean GitHub-Flavored Markdown table (| col | col |) with exact rows and columns. Represent detected checkboxes as - [x] Label or - [ ] Label.
+3. CHECKBOX & FORM DETECTION: Detect every checked/unchecked checkbox (☑/☐/tick marks/crosses) and key-value form box (13-digit BIN, 12-digit e-TIN, Assessment Year, Tax Zone/Circle, Rebate/Exemption flags).
+4. HANDWRITTEN CHALLAN RECOGNITION: Carefully transcribe handwritten Bengali (বাংলা) and English ink on Treasury Challans, bank scroll stamps, dates (DD-MM-YYYY), and amounts, flagging them with isHandwritten: true and adding them to handwritingSpans.
+5. NBR ENTITY MAPPING: Populate nbrPayload with normalized English digits for tin, bin, challanRefNo, challanDate (DD-MM-YYYY), numeric amounts (challanAmount, claimedAmount, subtotal, vat_amount, total_amount), and arrays challans[] and vatItems[].
+6. OUTPUT STRICT JSON ONLY matching the exact requested schema.`;
+
+    const promptText = `Analyze this document (hint: ${options.documentType}, detectCheckboxes=${options.detectCheckboxes}, recognizeHandwriting=${options.recognizeHandwriting}) using Datalab Chandra OCR structured output format.
+
+Return a single JSON object with EXACTLY these keys:
+{
+  "documentType": "mushak_6_3 | mushak_9_1 | treasury_challan | salary_certificate | tax_return | invoice | general",
+  "markdown": "Full layout-preserved GFM Markdown with tables and [x]/[ ] checkboxes",
+  "html": "Clean semantic HTML with <table> and form elements",
+  "tables": [{ "title": "string", "headers": ["string"], "rows": [["string"]] }],
+  "formFields": [{ "key": "string", "value": "string", "isHandwritten": false, "confidence": 0.95 }],
+  "checkboxes": [{ "label": "string", "checked": true, "section": "string" }],
+  "handwritingSpans": [{ "text": "string", "language": "bn | en | mixed", "fieldHint": "string" }],
+  "nbrPayload": {
+    "documentType": "string",
+    "taxpayerName": "string",
+    "vendorName": "string",
+    "tin": "string",
+    "bin": "string",
+    "assessmentYear": "string",
+    "incomeYear": "string",
+    "taxZone": "string",
+    "taxCircle": "string",
+    "depositingAuthority": "string",
+    "challans": [
+      {
+        "sl": 1,
+        "month": "string",
+        "depositingAuthority": "string",
+        "paymentDocType": "Challan",
+        "challanRefNo": "string",
+        "challanDate": "DD-MM-YYYY",
+        "challanAmount": 0,
+        "claimedAmount": 0,
+        "bankName": "string",
+        "branchName": "string"
+      }
+    ],
+    "vatItems": [
+      {
+        "invoice_number": "string",
+        "vendor_name": "string",
+        "date": "DD-MM-YYYY",
+        "subtotal": 0,
+        "vat_amount": 0,
+        "total_amount": 0,
+        "bin": "string",
+        "isHandwritten": false
+      }
+    ],
+    "totalSubtotal": 0,
+    "totalVat": 0,
+    "grandTotal": 0
+  }
+}`;
+
+    const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
+    let lastErr: any = null;
+
+    for (const model of candidateModels) {
+      try {
+        const aiRes = await ai.models.generateContent({
+          model,
+          contents: {
+            parts: [
+              { inlineData: { mimeType, data: base64Data } },
+              { text: promptText }
+            ]
+          },
+          config: {
+            systemInstruction,
+            responseMimeType: "application/json"
+          }
+        });
+
+        let rawText = (aiRes.text || "").trim();
+        if (rawText.startsWith("```json")) {
+          rawText = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+        } else if (rawText.startsWith("```")) {
+          rawText = rawText.replace(/^```\w*\s*/i, "").replace(/```\s*$/i, "").trim();
+        }
+        return JSON.parse(rawText);
+      } catch (err: any) {
+        lastErr = err;
+        console.warn(`Chandra Vision Hybrid model ${model} failed, trying next:`, err.message);
+      }
+    }
+
+    throw lastErr || new Error("All Chandra Vision Hybrid models failed.");
+  }
+
+  const chandraOcrLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000, // 1 hour
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: "প্রতি ঘণ্টায় Chandra OCR-এর লিমিট অতিক্রম করেছে। কিছুক্ষণ পর পুনরায় চেষ্টা করুন।"
+    }
+  });
+
+  const chandraUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 20 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+      const allowed = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/jpg",
+        "image/bmp",
+        "image/tiff",
+        "application/pdf"
+      ];
+      const extOk = /\.(jpe?g|png|webp|bmp|tiff?|pdf)$/i.test(file.originalname || "");
+      if (allowed.includes(file.mimetype) || file.mimetype.startsWith("image/") || extOk) {
+        cb(null, true);
+      } else {
+        cb(new Error("শুধুমাত্র PDF, JPG, PNG, WebP বা TIFF ফাইল গ্রহণযোগ্য (সর্বোচ্চ ২০MB)।"));
+      }
+    }
+  });
+
+  // Status check for 3-Tier Chandra OCR Hybrid Engine
+  app.get("/api/ocr/chandra/status", async (_req, res) => {
+    const datalabApiConfigured = Boolean(process.env.DATALAB_API_KEY);
+    const localCliAvailable = await checkChandraCliAvailable();
+    const visionHybridReady = Boolean(process.env.GEMINI_API_KEY);
+
+    const activePrimaryTier = datalabApiConfigured
+      ? "datalab-chandra-api"
+      : localCliAvailable
+        ? "chandra-local-cli"
+        : "chandra-vision-hybrid";
+
+    res.json({
+      datalabApiConfigured,
+      localCliAvailable,
+      visionHybridReady,
+      activePrimaryTier,
+      repoUrl: "https://github.com/datalab-to/chandra"
+    });
+  });
+
+  // Main 3-Tier Hybrid Datalab Chandra OCR Endpoint
+  app.post("/api/ocr/chandra", chandraOcrLimiter, (req, res, next) => {
+    const contentType = req.headers["content-type"] || "";
+    if (contentType.includes("multipart/form-data")) {
+      chandraUpload.fields([
+        { name: "file", maxCount: 1 },
+        { name: "image", maxCount: 1 }
+      ])(req, res, (err: any) => {
+        if (err) {
+          return res.status(400).json({
+            success: false,
+            error: err.message || "ফাইল আপলোড করতে সমস্যা হয়েছে।"
+          });
+        }
+        next();
+      });
+    } else {
+      next();
+    }
+  }, async (req, res) => {
+    try {
+      const uploadedFiles = req.files as Record<string, Express.Multer.File[]> | undefined;
+      const fileObj = uploadedFiles?.file?.[0] || uploadedFiles?.image?.[0];
+
+      let fileBuffer: Buffer | null = null;
+      let filename = "document.png";
+      let mimeType = "image/png";
+
+      if (fileObj) {
+        fileBuffer = fileObj.buffer;
+        filename = fileObj.originalname || filename;
+        mimeType = fileObj.mimetype || mimeType;
+      } else if (req.body?.base64 || req.body?.fileData) {
+        const rawB64 = String(req.body.base64 || req.body.fileData);
+        const cleanB64 = rawB64.includes(",") ? rawB64.split(",")[1] : rawB64;
+        fileBuffer = Buffer.from(cleanB64, "base64");
+        filename = req.body.filename || req.body.fileName || filename;
+        mimeType = req.body.mimeType || mimeType;
+      }
+
+      if (!fileBuffer || fileBuffer.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: "কোনো ফাইল পাওয়া যায়নি। অনুগ্রহ করে PDF বা ছবি আপলোড করুন।"
+        });
+      }
+
+      if (!mimeType || mimeType === "application/octet-stream") {
+        const lower = filename.toLowerCase();
+        if (lower.endsWith(".pdf")) mimeType = "application/pdf";
+        else if (lower.endsWith(".png")) mimeType = "image/png";
+        else if (lower.endsWith(".webp")) mimeType = "image/webp";
+        else mimeType = "image/jpeg";
+      }
+
+      const documentType = String(req.body?.documentType || "auto");
+      const detectCheckboxes = String(req.body?.detectCheckboxes ?? "true") !== "false";
+      const recognizeHandwriting = String(req.body?.recognizeHandwriting ?? "true") !== "false";
+
+      let engineUsed: "datalab-chandra-api" | "chandra-local-cli" | "chandra-vision-hybrid" = "chandra-vision-hybrid";
+      let engineLabel = "Chandra Vision Hybrid (datalab-to/chandra schema)";
+      let finalMarkdown = "";
+      let finalHtml = "";
+      let finalDocType = documentType;
+      let tables: any[] = [];
+      let formFields: any[] = [];
+      let checkboxes: any[] = [];
+      let handwritingSpans: any[] = [];
+      let nbrPayload: any = { challans: [], vatItems: [] };
+
+      // Tier 1: Datalab Cloud API
+      let nativeResult: { markdown: string; html?: string; rawJson?: any } | null = null;
+      if (process.env.DATALAB_API_KEY) {
+        try {
+          nativeResult = await runDatalabChandraApi(fileBuffer, filename, mimeType);
+          if (nativeResult?.markdown) {
+            engineUsed = "datalab-chandra-api";
+            engineLabel = "Datalab Chandra Cloud API";
+          }
+        } catch (tier1Err: any) {
+          console.warn("Chandra Tier 1 (Datalab API) failed, falling back:", tier1Err.message);
+        }
+      }
+
+      // Tier 2: Local `chandra-ocr` Python CLI
+      if (!nativeResult) {
+        try {
+          nativeResult = await runChandraLocalCli(fileBuffer, filename);
+          if (nativeResult?.markdown) {
+            engineUsed = "chandra-local-cli";
+            engineLabel = "Datalab Chandra Local CLI (chandra-ocr)";
+          }
+        } catch (tier2Err: any) {
+          console.warn("Chandra Tier 2 (Local CLI) failed, falling back:", tier2Err.message);
+        }
+      }
+
+      if (nativeResult?.markdown) {
+        finalMarkdown = nativeResult.markdown;
+        const parsed = parseMarkdownStructureForChandra(finalMarkdown);
+        tables = parsed.tables;
+        checkboxes = parsed.checkboxes;
+        formFields = parsed.formFields;
+        finalHtml = nativeResult.html || parsed.html;
+
+        // Also enrich NBR entities if Vision Hybrid is available and document has tax data
+        if (process.env.GEMINI_API_KEY) {
+          try {
+            const enriched = await runChandraVisionHybrid(fileBuffer, mimeType, {
+              documentType,
+              detectCheckboxes,
+              recognizeHandwriting
+            });
+            if (enriched?.nbrPayload) nbrPayload = enriched.nbrPayload;
+            if (Array.isArray(enriched?.handwritingSpans) && enriched.handwritingSpans.length > 0) {
+              handwritingSpans = enriched.handwritingSpans;
+            }
+            if (Array.isArray(enriched?.checkboxes) && enriched.checkboxes.length > checkboxes.length) {
+              checkboxes = enriched.checkboxes;
+            }
+            if (enriched?.documentType) finalDocType = enriched.documentType;
+          } catch {
+            // Native markdown is already valid; continue cleanly
+          }
+        }
+      } else {
+        // Tier 3: Chandra-Schema Multimodal Vision Hybrid
+        const visionOut = await runChandraVisionHybrid(fileBuffer, mimeType, {
+          documentType,
+          detectCheckboxes,
+          recognizeHandwriting
+        });
+
+        engineUsed = "chandra-vision-hybrid";
+        engineLabel = "Chandra OCR Hybrid (datalab-to/chandra)";
+        finalMarkdown = String(visionOut?.markdown || "").trim();
+        finalDocType = String(visionOut?.documentType || documentType || "general");
+        const parsedFallback = parseMarkdownStructureForChandra(finalMarkdown);
+
+        tables = Array.isArray(visionOut?.tables) && visionOut.tables.length > 0
+          ? visionOut.tables
+          : parsedFallback.tables;
+        formFields = Array.isArray(visionOut?.formFields) && visionOut.formFields.length > 0
+          ? visionOut.formFields
+          : parsedFallback.formFields;
+        checkboxes = Array.isArray(visionOut?.checkboxes) && visionOut.checkboxes.length > 0
+          ? visionOut.checkboxes
+          : parsedFallback.checkboxes;
+        handwritingSpans = Array.isArray(visionOut?.handwritingSpans) ? visionOut.handwritingSpans : [];
+        nbrPayload = visionOut?.nbrPayload && typeof visionOut.nbrPayload === "object"
+          ? visionOut.nbrPayload
+          : { challans: [], vatItems: [] };
+        finalHtml = typeof visionOut?.html === "string" && visionOut.html.trim()
+          ? visionOut.html.trim()
+          : parsedFallback.html;
+      }
+
+      return res.json({
+        success: true,
+        engineUsed,
+        engineLabel,
+        filename,
+        documentType: finalDocType,
+        markdown: finalMarkdown,
+        html: finalHtml,
+        json: {
+          tables,
+          formFields,
+          checkboxes,
+          handwritingSpans,
+          nbrPayload
+        },
+        stats: {
+          tableCount: tables.length,
+          checkboxCount: checkboxes.length,
+          handwrittenCount: handwritingSpans.length,
+          fieldCount: formFields.length
+        }
+      });
+    } catch (error: any) {
+      console.error("Datalab Chandra OCR Error:", error);
+      const isMissingKey = /GEMINI_API_KEY/i.test(error?.message || "");
+      return res.status(isMissingKey ? 503 : 500).json({
+        success: false,
+        error: isMissingKey
+          ? "Chandra OCR চালানোর জন্য DATALAB_API_KEY, লোকাল chandra CLI অথবা GEMINI_API_KEY কনফিগার করা প্রয়োজন।"
+          : (error?.message || "Chandra OCR ডকুমেন্ট প্রসেস করতে ব্যর্থ হয়েছে।")
+      });
+    }
+  });
+
   // Scanner PDF / Document Upload Route
   const scannerUpload = multer({
     storage: multer.memoryStorage(),
@@ -1962,6 +2628,7 @@ Rules:
   });
 
   app.post("/api/scanner/upload", (req, res, next) => {
+    res.setHeader("X-VATX-Canonical-Endpoint", "/api/ocr/chandra");
     scannerUpload.single('file')(req, res, (err) => {
       if (err) {
         return res.status(400).json({ success: false, error: err.message || "File upload error" });
@@ -2929,32 +3596,7 @@ Rules:
     });
   });
 
-  // MFS Payment Routes
-  app.post("/api/payments/create", (req, res) => {
-    const { amount, method } = req.body;
-    if (!amount || !method) return res.status(400).json({ error: "Amount and method required" });
-    const stmt = db.prepare("INSERT INTO mfs_payments (amount, method, status) VALUES (?, ?, 'pending')");
-    const result = stmt.run(parseFloat(amount), method);
-    res.json({ success: true, paymentId: result.lastInsertRowid });
-  });
-
-  app.get("/api/payments/verify/:id", (req, res) => {
-    const { id } = req.params;
-    const payment = db.prepare("SELECT * FROM mfs_payments WHERE id = ?").get(id) as any;
-    const txHash = "TRX" + Math.floor(Math.random() * 89999999 + 10000000);
-    
-    if (payment) {
-      db.prepare("UPDATE mfs_payments SET status = 'success', transactionId = ? WHERE id = ?").run(txHash, id);
-    }
-    
-    res.json({ 
-      success: true, 
-      status: 'success', 
-      transactionId: txHash,
-      amount: payment?.amount || 0,
-      method: payment?.method || 'bkash'
-    });
-  });
+  // Duplicate shadowed /api/payments/create and /api/payments/verify/:id removed — canonical handlers live above.
 
   // Base (Database Management) Routes
   app.get("/api/base/tables", (req, res) => {

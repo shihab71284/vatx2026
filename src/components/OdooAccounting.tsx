@@ -87,7 +87,7 @@ const TOPICS: SetupTopic[] = [
   }
 ];
 
-export default function OdooAccounting({ language = 'en' }: { language?: Language }) {
+export default function OdooAccounting({ language = 'bn' }: { language?: Language }) {
   const t = translations[language];
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');

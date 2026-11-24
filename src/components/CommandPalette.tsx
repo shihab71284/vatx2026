@@ -185,12 +185,12 @@ export default function CommandPalette({
       {
         id: 'nbr-script-markup',
         tab: 'nbr-script-markup',
-        titleEn: 'NBR Auto-Fill Script from Markup Text',
-        titleBn: 'মার্কআপ থেকে এনবিআর অটো-ফিল স্ক্রিপ্ট',
+        titleEn: 'Easy TDS Challan & Amount Auto-Entry (NBR e-Tax)',
+        titleBn: 'সহজে টিডিএস চালান ও পরিমাণ এন্ট্রি',
         subtitleEn: 'Zero-hallucination 7-column Private Salary Ledger & TRMS script generator',
-        subtitleBn: 'স্যালারি সার্টিফিকেট ও মার্কডাউন থেকে ১-ক্লিকে এনবিআর ব্রাউজার স্ক্রিপ্ট',
+        subtitleBn: 'স্যালারি সার্টিফিকেট ও মার্কডাউন থেকে ১-ক্লিকে এনবিআর টিডিএস চালান ও পরিমাণ এন্ট্রি',
         category: 'Income Tax',
-        keywords: 'nbr script markup markitdown salary ledger trms স্ক্রিপ্ট মার্কআপ',
+        keywords: 'tds challan amount entry nbr script markup markitdown salary ledger trms সহজে টিডিএস চালান পরিমাণ এন্ট্রি স্ক্রিপ্ট',
         isMvp: true,
         icon: <FileCode className="w-4 h-4 text-emerald-400" />
       },
@@ -219,12 +219,12 @@ export default function CommandPalette({
       {
         id: 'ocr',
         tab: 'ocr',
-        titleEn: 'Free Bengali & English OCR Engine',
-        titleBn: 'ফ্রি বাংলা ও ইংরেজি ওসিআর ইঞ্জিন',
-        subtitleEn: 'Extract text and Markdown tables from tax receipts and forms',
-        subtitleBn: 'ট্যাক্স রশিদ ও ফর্ম থেকে বাংলা ও ইংরেজি টেক্সট এক্সট্র্যাকশন',
+        titleEn: 'Datalab Chandra & Free Bengali OCR Studio',
+        titleBn: 'ডাটাল্যাব চন্দ্র ও বাংলা ওসিআর স্টুডিও',
+        subtitleEn: 'Extract Markdown/HTML/JSON tables, NBR checkboxes & handwritten challans',
+        subtitleBn: 'মূসক টেবিল, চেকবক্স এবং হাতে লেখা বাংলা/ইংরেজি চালান ওসিআর',
         category: 'OCR & Docs',
-        keywords: 'ocr bengali free tesseract markdown বাংলা ওসিআর',
+        keywords: 'chandra datalab ocr bengali free tesseract markdown checkbox handwriting বাংলা ওসিআর চন্দ্র',
         icon: <ScanText className="w-4 h-4 text-emerald-400" />
       },
       {

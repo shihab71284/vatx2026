@@ -1,6 +1,0 @@
-{
-  "summary":  "Implementation plan for consolidating redundant ERP integrations (Odoo Setup, Odoo ERP Live, and ERPNext Automation) into a single unified Enterprise ERP Hub, while hiding non-core Web3/social tools from primary navigation and preserving all 7 OCR/document tools as requested.",
-  "updatedAt":  "2026-10-31T17:48:34.140538314Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

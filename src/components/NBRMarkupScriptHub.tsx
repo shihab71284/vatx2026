@@ -28,7 +28,10 @@ import {
   ScanText,
   AlertTriangle,
   X,
-  Search
+  Search,
+  CheckSquare,
+  PenTool,
+  Table2
 } from 'lucide-react';
 import {
   ocrImageFileClient,
@@ -47,13 +50,22 @@ import {
   generateUniversalETaxScript,
   SAMPLE_MAMUNUR_CERTIFICATE
 } from '../utils/nbrScriptGenerator';
+import {
+  callChandraOcr,
+  chandraResultToNBRData,
+  ChandraOcrResult
+} from '../utils/chandraOcrClient';
 import { Language, translations } from '../translations';
+import { downloadStandaloneNBRStudioHtml } from '../utils/nbrStandaloneHtmlBuilder';
 
 interface NBRMarkupScriptHubProps {
   language?: Language;
   initialMarkup?: string;
   initialData?: NBRDocumentData;
   onOpenModal?: (data: NBRDocumentData) => void;
+  isStandaloneMode?: boolean;
+  onLaunchStandalone?: () => void;
+  onStateChange?: (data: NBRDocumentData, markup: string) => void;
 }
 
 export const SAMPLE_MARKUP_TABLE = `# NBR Salary Tax Deduction Certificate (u/s 86 of Income Tax Act 2023)
@@ -79,10 +91,13 @@ export const SAMPLE_MARKUP_TABLE = `# NBR Salary Tax Deduction Certificate (u/s 
 `;
 
 export default function NBRMarkupScriptHub({
-  language = 'en',
+  language = 'bn',
   initialMarkup = '',
   initialData,
-  onOpenModal
+  onOpenModal,
+  isStandaloneMode = false,
+  onLaunchStandalone,
+  onStateChange
 }: NBRMarkupScriptHubProps) {
   const isBn = language === 'bn';
   const t = translations[language];
@@ -96,7 +111,7 @@ export default function NBRMarkupScriptHub({
     return { challans: [] };
   });
 
-  const [selectedOcrEngine, setSelectedOcrEngine] = useState<'markitdown' | 'gemini' | 'tesseract'>('markitdown');
+  const [selectedOcrEngine, setSelectedOcrEngine] = useState<'chandra' | 'markitdown' | 'gemini' | 'tesseract'>('chandra');
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [ocrProgress, setOcrProgress] = useState<OcrProgressState | null>(null);
@@ -106,6 +121,9 @@ export default function NBRMarkupScriptHub({
   const [canRunTesseractFallback, setCanRunTesseractFallback] = useState<boolean>(false);
   const [canRunMarkItDownFallback, setCanRunMarkItDownFallback] = useState<boolean>(false);
   const [canRunGeminiFallback, setCanRunGeminiFallback] = useState<boolean>(false);
+  const [canRunChandraFallback, setCanRunChandraFallback] = useState<boolean>(false);
+  const [chandraMeta, setChandraMeta] = useState<ChandraOcrResult | null>(null);
+  const [showChandraJson, setShowChandraJson] = useState<boolean>(false);
   const [currentQuestionMarkIdx, setCurrentQuestionMarkIdx] = useState<number>(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -128,6 +146,12 @@ export default function NBRMarkupScriptHub({
       setExtractedData(initialData);
     }
   }, [initialData]);
+
+  useEffect(() => {
+    if (onStateChange) {
+      onStateChange(extractedData, markupText);
+    }
+  }, [extractedData, markupText]);
 
   // Parse markup text into authentic structured data
   // Accepts an optional normalizedText used specifically for number parsing while keeping original text intact
@@ -298,6 +322,7 @@ export default function NBRMarkupScriptHub({
       }
     } catch (err: any) {
       console.error("Tesseract fallback error:", err);
+      setCanRunChandraFallback(true);
       setCanRunMarkItDownFallback(true);
       setCanRunGeminiFallback(true);
       setUploadError(
@@ -319,6 +344,7 @@ export default function NBRMarkupScriptHub({
 
     setIsUploading(true);
     setUploadError(null);
+    setCanRunChandraFallback(false);
     setCanRunTesseractFallback(false);
     setCanRunGeminiFallback(false);
     setCanRunMarkItDownFallback(false);
@@ -380,6 +406,7 @@ export default function NBRMarkupScriptHub({
       }
 
       if (!res.ok || !json?.markdown) {
+        setCanRunChandraFallback(true);
         setCanRunTesseractFallback(true);
         setCanRunGeminiFallback(true);
         throw new Error(
@@ -406,6 +433,7 @@ export default function NBRMarkupScriptHub({
       );
     } catch (err: any) {
       console.error("MarkItDown conversion error:", err);
+      setCanRunChandraFallback(true);
       setCanRunTesseractFallback(true);
       setCanRunGeminiFallback(true);
       setUploadError(
@@ -436,6 +464,7 @@ export default function NBRMarkupScriptHub({
 
     setIsUploading(true);
     setUploadError(null);
+    setCanRunChandraFallback(false);
     setCanRunTesseractFallback(false);
     setCanRunMarkItDownFallback(false);
     setCanRunGeminiFallback(false);
@@ -528,6 +557,7 @@ export default function NBRMarkupScriptHub({
       );
     } catch (err: any) {
       console.error("Gemini OCR error:", err);
+      setCanRunChandraFallback(true);
       setCanRunTesseractFallback(true);
       setCanRunMarkItDownFallback(true);
       setUploadError(
@@ -542,6 +572,98 @@ export default function NBRMarkupScriptHub({
     }
   };
 
+  // 3. Datalab Chandra OCR Engine (datalab-to/chandra: Layout Tables + Checkboxes + Handwritten Challans)
+  const runChandraOcr = async (fileToProcess?: File) => {
+    const file = fileToProcess || fallbackFile;
+    if (!file) return;
+
+    setIsUploading(true);
+    setUploadError(null);
+    setCanRunChandraFallback(false);
+    setCanRunTesseractFallback(false);
+    setCanRunMarkItDownFallback(false);
+    setCanRunGeminiFallback(false);
+    setLowConfidenceWords([]);
+
+    try {
+      setOcrProgress({
+        currentPage: 1,
+        totalPages: 1,
+        percent: 28,
+        statusText: isBn
+          ? 'Datalab Chandra OCR দিয়ে টেবিল, চেকবক্স ও হাতের লেখা বিশ্লেষণ হচ্ছে...'
+          : 'Analyzing layout tables, checkboxes & handwriting with Datalab Chandra OCR...'
+      });
+
+      const result = await callChandraOcr(file, {
+        documentType: 'auto',
+        detectCheckboxes: true,
+        recognizeHandwriting: true,
+        outputFormat: 'all'
+      });
+
+      setOcrProgress({
+        currentPage: 1,
+        totalPages: 1,
+        percent: 88,
+        statusText: isBn
+          ? 'এনবিআর স্ক্রিপ্ট ও চালান ডাটা সাজানো হচ্ছে...'
+          : 'Structuring NBR challans & script fields...'
+      });
+
+      setChandraMeta(result);
+      const returnedMarkdown = (result.markdown || '').trim();
+      const chandraNbrData = chandraResultToNBRData(result);
+
+      const newMarkup = markupText && markupText.trim()
+        ? `${markupText.trim()}\n\n--- [Chandra OCR: ${file.name}] ---\n${returnedMarkdown}`
+        : returnedMarkdown;
+
+      setMarkupText(newMarkup);
+
+      if (chandraNbrData.challans && chandraNbrData.challans.length > 0) {
+        setExtractedData((prev) => ({
+          ...prev,
+          ...chandraNbrData,
+          challans: [...(prev.challans || []), ...(chandraNbrData.challans || [])].map((c, idx) => ({
+            ...c,
+            sl: idx + 1
+          }))
+        }));
+      } else if (returnedMarkdown) {
+        handleParse(newMarkup, normalizeBengaliDigits(newMarkup));
+        setExtractedData((prev) => ({
+          ...prev,
+          taxpayerName: chandraNbrData.taxpayerName || prev.taxpayerName,
+          tin: chandraNbrData.tin || prev.tin,
+          bin: chandraNbrData.bin || prev.bin,
+          assessmentYear: chandraNbrData.assessmentYear || prev.assessmentYear,
+          depositingAuthority: chandraNbrData.depositingAuthority || prev.depositingAuthority
+        }));
+      }
+
+      setLastOcrNotice(
+        isBn
+          ? `Chandra OCR (${result.engineLabel}) দ্বারা "${file.name}" থেকে ${result.stats.tableCount}টি টেবিল, ${result.stats.checkboxCount}টি চেকবক্স ও ${result.stats.handwrittenCount}টি হাতের লেখা শনাক্ত হয়েছে।`
+          : `Chandra OCR (${result.engineLabel}) extracted ${result.stats.tableCount} table(s), ${result.stats.checkboxCount} checkbox(es), and ${result.stats.handwrittenCount} handwritten span(s) from "${file.name}".`
+      );
+    } catch (err: any) {
+      console.error('Chandra OCR error:', err);
+      setCanRunMarkItDownFallback(true);
+      setCanRunGeminiFallback(true);
+      setCanRunTesseractFallback(true);
+      setUploadError(
+        err.message ||
+        (isBn
+          ? 'Datalab Chandra OCR সম্পন্ন করতে ব্যর্থ হয়েছে।'
+          : 'Datalab Chandra OCR failed.')
+      );
+    } finally {
+      setIsUploading(false);
+      setOcrProgress(null);
+    }
+  };
+
   // Primary File Upload Router based on user-selected engine
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -549,6 +671,7 @@ export default function NBRMarkupScriptHub({
 
     // Reset error & states
     setUploadError(null);
+    setCanRunChandraFallback(false);
     setCanRunTesseractFallback(false);
     setCanRunMarkItDownFallback(false);
     setCanRunGeminiFallback(false);
@@ -557,20 +680,20 @@ export default function NBRMarkupScriptHub({
     setLowConfidenceWords([]);
     setLastOcrNotice(null);
 
-    // File validation: Size limit (max 10MB)
-    const MAX_SIZE = 10 * 1024 * 1024;
+    // File validation: Size limit (max 20MB for Chandra, 10MB for others)
+    const MAX_SIZE = selectedOcrEngine === 'chandra' ? 20 * 1024 * 1024 : 10 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
       setUploadError(
         isBn
-          ? 'ফাইলের সাইজ অনেক বড় (১০ মেগাবাইটের বেশি)। অনুগ্রহ করে ১০MB এর ছোট ফাইল নির্বাচন করুন।'
-          : 'File size is too large (exceeds 10MB). Please select a file under 10MB.'
+          ? `ফাইলের সাইজ অনেক বড় (${selectedOcrEngine === 'chandra' ? '২০' : '১০'} মেগাবাইটের বেশি)। অনুগ্রহ করে ছোট ফাইল নির্বাচন করুন।`
+          : `File size is too large (exceeds ${selectedOcrEngine === 'chandra' ? '20MB' : '10MB'}). Please select a smaller file.`
       );
       e.target.value = '';
       return;
     }
 
     const fileNameLower = file.name.toLowerCase();
-    const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(fileNameLower);
+    const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|bmp|tiff?)$/i.test(fileNameLower);
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(fileNameLower);
     const isSupportedDoc = isImage || isPdf || /\.(docx|xlsx|csv|txt)$/i.test(fileNameLower);
 
@@ -585,7 +708,9 @@ export default function NBRMarkupScriptHub({
     }
 
     try {
-      if (selectedOcrEngine === 'markitdown') {
+      if (selectedOcrEngine === 'chandra') {
+        await runChandraOcr(file);
+      } else if (selectedOcrEngine === 'markitdown') {
         await runMarkItDownConversion(file);
       } else if (selectedOcrEngine === 'gemini') {
         await runGeminiOcr(file);
@@ -686,6 +811,8 @@ export default function NBRMarkupScriptHub({
   const handleClear = () => {
     setMarkupText('');
     setExtractedData({ challans: [] });
+    setChandraMeta(null);
+    setShowChandraJson(false);
   };
 
   const challansCount = extractedData.challans?.length || 0;
@@ -704,7 +831,9 @@ export default function NBRMarkupScriptHub({
               {isBn ? 'আসল ডাটা এক্সট্র্যাকশন ও শূন্য কাল্পনিক মান' : '100% Authentic OCR & Zero Fictitious Values'}
             </div>
             <h2 className="text-2xl md:text-3xl font-black font-display tracking-tight text-white">
-              {isBn ? 'মার্কআপ টেক্সট থেকে এনবিআর স্ক্রিপ্ট জেনারেটর' : 'Make NBR Script from Markup Text'}
+              {isBn
+                ? 'সহজে টিডিএস চালান ও পরিমাণ এন্ট্রি (এনবিআর অটো-ফিল)'
+                : 'Easy TDS Challan & Amount Auto-Entry (NBR e-Tax)'}
             </h2>
             <p className="text-xs md:text-sm text-zinc-300 leading-relaxed font-medium">
               {isBn
@@ -714,6 +843,31 @@ export default function NBRMarkupScriptHub({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {!isStandaloneMode && (
+              <button
+                onClick={() => {
+                  if (onLaunchStandalone) {
+                    onLaunchStandalone();
+                  } else {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('app', 'nbr-studio');
+                    window.history.pushState({}, '', url.toString());
+                    window.dispatchEvent(new CustomEvent('launchNbrStandalone'));
+                  }
+                }}
+                className="px-4 py-2.5 bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl text-xs font-black transition-all flex items-center gap-2 shadow-lg active:scale-95"
+              >
+                <Layers size={15} className="text-emerald-600" />
+                <span>{isBn ? 'স্বতন্ত্র অ্যাপ মোড খুলুন (Standalone App)' : 'Launch Standalone App'}</span>
+              </button>
+            )}
+            <button
+              onClick={() => downloadStandaloneNBRStudioHtml(extractedData, markupText, isBn ? 'bn' : 'en')}
+              className="px-4 py-2.5 bg-teal-500 hover:bg-teal-400 text-zinc-950 rounded-xl text-xs font-black transition-all flex items-center gap-2 shadow-lg shadow-teal-500/20 active:scale-95"
+            >
+              <Download size={15} />
+              <span>{isBn ? 'অফলাইন অ্যাপ ডাউনলোড (.HTML)' : 'Download Portable App (.HTML)'}</span>
+            </button>
             <button
               onClick={() => {
                 setShowEasyBanglaGuide(true);
@@ -1044,7 +1198,7 @@ export default function NBRMarkupScriptHub({
               )}
             </div>
 
-            {/* File Upload Card with Microsoft MarkItDown OCR, Gemini AI OCR & Tesseract Fallback */}
+            {/* File Upload Card with Datalab Chandra OCR, MarkItDown, Gemini AI & Tesseract */}
             <div className="p-4 md:p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-4 shadow-xs">
               {/* OCR Engine Switcher */}
               <div className="space-y-1.5">
@@ -1053,14 +1207,36 @@ export default function NBRMarkupScriptHub({
                     {isBn ? 'ওসিআর / কনভার্সন ইঞ্জিন নির্বাচন করুন:' : 'Select OCR / Conversion Engine:'}
                   </span>
                   <span className="text-[9px] font-mono text-zinc-400">
-                    {selectedOcrEngine === 'markitdown' ? 'v2.0 MarkItDown' : selectedOcrEngine === 'gemini' ? 'Gemini 2.5 Flash' : 'Tesseract v5'}
+                    {selectedOcrEngine === 'chandra'
+                      ? 'datalab-to/chandra'
+                      : selectedOcrEngine === 'markitdown'
+                        ? 'v2.0 MarkItDown'
+                        : selectedOcrEngine === 'gemini'
+                          ? 'Gemini 2.5 Flash'
+                          : 'Tesseract v5'}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 bg-zinc-200/70 p-1 rounded-xl gap-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 bg-zinc-200/70 p-1 rounded-xl gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOcrEngine('chandra')}
+                    className={`py-2 px-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                      selectedOcrEngine === 'chandra'
+                        ? 'bg-white text-cyan-950 shadow-sm border border-cyan-400/70 ring-1 ring-cyan-500/25'
+                        : 'text-zinc-600 hover:text-zinc-900 hover:bg-white/40'
+                    }`}
+                  >
+                    <Table2 size={13} className="text-cyan-600 shrink-0" />
+                    <span className="truncate">Chandra OCR</span>
+                    <span className="hidden lg:inline-block text-[8px] px-1 py-0.2 bg-cyan-100 text-cyan-900 rounded font-black uppercase">
+                      {isBn ? 'নতুন' : 'NEW'}
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setSelectedOcrEngine('markitdown')}
-                    className={`py-2 px-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`py-2 px-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                       selectedOcrEngine === 'markitdown'
                         ? 'bg-white text-emerald-900 shadow-sm border border-emerald-300/60 ring-1 ring-emerald-500/20'
                         : 'text-zinc-600 hover:text-zinc-900 hover:bg-white/40'
@@ -1068,15 +1244,12 @@ export default function NBRMarkupScriptHub({
                   >
                     <Sparkles size={13} className="text-emerald-600 shrink-0" />
                     <span className="truncate">MarkItDown</span>
-                    <span className="hidden sm:inline-block text-[8px] px-1 py-0.2 bg-emerald-100 text-emerald-800 rounded font-black uppercase">
-                      {isBn ? 'আসল টেবিল' : 'Authentic'}
-                    </span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSelectedOcrEngine('gemini')}
-                    className={`py-2 px-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`py-2 px-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                       selectedOcrEngine === 'gemini'
                         ? 'bg-white text-indigo-900 shadow-sm border border-indigo-300/60 ring-1 ring-indigo-500/20'
                         : 'text-zinc-600 hover:text-zinc-900 hover:bg-white/40'
@@ -1089,15 +1262,15 @@ export default function NBRMarkupScriptHub({
                   <button
                     type="button"
                     onClick={() => setSelectedOcrEngine('tesseract')}
-                    className={`py-2 px-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`py-2 px-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                       selectedOcrEngine === 'tesseract'
                         ? 'bg-white text-zinc-900 shadow-sm border border-zinc-300 ring-1 ring-zinc-500/20'
                         : 'text-zinc-600 hover:text-zinc-900 hover:bg-white/40'
                     }`}
                   >
                     <ScanText size={13} className="text-zinc-600 shrink-0" />
-                    <span className="truncate">{isBn ? 'Tesseract' : 'Tesseract'}</span>
-                    <span className="hidden sm:inline-block text-[8px] px-1 py-0.2 bg-zinc-200 text-zinc-700 rounded font-black uppercase">
+                    <span className="truncate">Tesseract</span>
+                    <span className="hidden lg:inline-block text-[8px] px-1 py-0.2 bg-zinc-200 text-zinc-700 rounded font-black uppercase">
                       {isBn ? 'অফলাইন' : 'Offline'}
                     </span>
                   </button>
@@ -1106,9 +1279,14 @@ export default function NBRMarkupScriptHub({
 
               {/* Dynamic Header & Engine Description */}
               <div className="space-y-1">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
-                    {selectedOcrEngine === 'markitdown' ? (
+                    {selectedOcrEngine === 'chandra' ? (
+                      <>
+                        <Table2 size={14} className="text-cyan-600" />
+                        <span>{isBn ? 'ডাটাল্যাব চন্দ্র ওসিআর (Datalab Chandra OCR)' : 'Datalab Chandra OCR (Layout-Aware)'}</span>
+                      </>
+                    ) : selectedOcrEngine === 'markitdown' ? (
                       <>
                         <Sparkles size={14} className="text-emerald-600" />
                         <span>{isBn ? 'মাইক্রোসফট মার্কইটডাউন (Microsoft MarkItDown OCR)' : 'Microsoft MarkItDown OCR'}</span>
@@ -1126,32 +1304,40 @@ export default function NBRMarkupScriptHub({
                     )}
                   </span>
                   <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md flex items-center gap-1 ${
-                    selectedOcrEngine === 'markitdown'
-                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300/60'
-                      : selectedOcrEngine === 'gemini'
-                        ? 'bg-indigo-100 text-indigo-800 border border-indigo-300/60'
-                        : 'bg-zinc-200 text-zinc-800'
+                    selectedOcrEngine === 'chandra'
+                      ? 'bg-cyan-100 text-cyan-900 border border-cyan-300/70'
+                      : selectedOcrEngine === 'markitdown'
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300/60'
+                        : selectedOcrEngine === 'gemini'
+                          ? 'bg-indigo-100 text-indigo-800 border border-indigo-300/60'
+                          : 'bg-zinc-200 text-zinc-800'
                   }`}>
-                    {selectedOcrEngine === 'markitdown'
-                      ? 'MarkItDown + AI Vision'
-                      : selectedOcrEngine === 'gemini'
-                        ? 'Gemini 2.5 Flash'
-                        : '100% In-Browser Offline'}
+                    {selectedOcrEngine === 'chandra'
+                      ? 'Tables + Checkboxes + Handwriting'
+                      : selectedOcrEngine === 'markitdown'
+                        ? 'MarkItDown + AI Vision'
+                        : selectedOcrEngine === 'gemini'
+                          ? 'Gemini 2.5 Flash'
+                          : '100% In-Browser Offline'}
                   </span>
                 </div>
 
                 <p className="text-[11px] text-zinc-600 leading-relaxed">
-                  {selectedOcrEngine === 'markitdown'
+                  {selectedOcrEngine === 'chandra'
                     ? (isBn
-                        ? 'মাইক্রোসফট মার্কইটডাউন (Microsoft MarkItDown) এবং এআই ভিশন দিয়ে PDF, চালান বা সার্টিফিকেট ছবি (JPG/PNG/WebP), অথবা Word/Excel (DOCX/XLSX) সরাসরি পরিচ্ছন্ন মার্কডাউন টেবিলে কনভার্ট করুন।'
-                        : 'Convert PDFs, images (JPG/PNG/WebP), Word (DOCX) or Excel (XLSX) into clean GitHub-Flavored Markdown tables via Microsoft MarkItDown + AI Vision with authentic figures.')
-                    : selectedOcrEngine === 'gemini'
+                        ? 'datalab-to/chandra হাইব্রিড ইঞ্জিন (Datalab API + Local CLI + Vision) দিয়ে মূসক ৬.৩, মূসক ৯.১, স্যালারি সার্টিফিকেট ও হাতে লেখা বাংলা/ইংরেজি ট্রেজারি চালানের টেবিল, চেকবক্স এবং ফর্ম ফিল্ড সরাসরি এনবিআর স্ক্রিপ্টে রূপান্তর করুন।'
+                        : 'Uses datalab-to/chandra hybrid engine (Datalab API -> Local CLI -> Vision) to extract complex tables, NBR checkboxes, and handwritten Bengali/English challans straight into NBR automation scripts.')
+                    : selectedOcrEngine === 'markitdown'
                       ? (isBn
-                          ? 'Gemini 2.5 Flash এআই দিয়ে স্ক্যান করা PDF বা চালান ছবি সরাসরি মার্কডাউন টেবিলে রূপান্তর করুন।'
-                          : 'Extract clean Markdown tables directly from scanned PDF or challan images with Gemini 2.5 Flash AI.')
-                      : (isBn
-                          ? 'কোনো সার্ভার আপলোড ছাড়াই ব্রাউজারে সম্পূর্ণ অফলাইনে Tesseract দিয়ে বাংলা+ইংরেজি ওসিআর চালান।'
-                          : 'Process image and PDF OCR 100% offline in your browser with Tesseract.js (ben+eng).')}
+                          ? 'মাইক্রোসফট মার্কইটডাউন (Microsoft MarkItDown) এবং এআই ভিশন দিয়ে PDF, চালান বা সার্টিফিকেট ছবি (JPG/PNG/WebP), অথবা Word/Excel (DOCX/XLSX) সরাসরি পরিচ্ছন্ন মার্কডাউন টেবিলে কনভার্ট করুন।'
+                          : 'Convert PDFs, images (JPG/PNG/WebP), Word (DOCX) or Excel (XLSX) into clean GitHub-Flavored Markdown tables via Microsoft MarkItDown + AI Vision with authentic figures.')
+                      : selectedOcrEngine === 'gemini'
+                        ? (isBn
+                            ? 'Gemini 2.5 Flash এআই দিয়ে স্ক্যান করা PDF বা চালান ছবি সরাসরি মার্কডাউন টেবিলে রূপান্তর করুন।'
+                            : 'Extract clean Markdown tables directly from scanned PDF or challan images with Gemini 2.5 Flash AI.')
+                        : (isBn
+                            ? 'কোনো সার্ভার আপলোড ছাড়াই ব্রাউজারে সম্পূর্ণ অফলাইনে Tesseract দিয়ে বাংলা+ইংরেজি ওসিআর চালান।'
+                            : 'Process image and PDF OCR 100% offline in your browser with Tesseract.js (ben+eng).')}
                 </p>
               </div>
 
@@ -1159,7 +1345,7 @@ export default function NBRMarkupScriptHub({
               <label className="flex items-center justify-center gap-2 px-4 py-3 bg-white border border-dashed border-zinc-300 hover:border-emerald-500 rounded-xl cursor-pointer text-xs font-bold text-zinc-700 hover:text-emerald-700 transition-all shadow-sm">
                 <input
                   type="file"
-                  accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.csv,.txt"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.docx,.xlsx,.csv,.txt"
                   onChange={handleFileUpload}
                   disabled={isUploading}
                   className="hidden"
@@ -1171,13 +1357,15 @@ export default function NBRMarkupScriptHub({
                   </>
                 ) : (
                   <>
-                    <Upload size={14} className="text-emerald-600" />
+                    <Upload size={14} className={selectedOcrEngine === 'chandra' ? 'text-cyan-600' : 'text-emerald-600'} />
                     <span>
-                      {selectedOcrEngine === 'markitdown'
-                        ? (isBn ? 'MarkItDown দিয়ে ফাইল দিন (PDF, ছবি, DOCX, XLSX)' : 'Convert with Microsoft MarkItDown (PDF, Images, DOCX, XLSX)')
-                        : selectedOcrEngine === 'gemini'
-                          ? (isBn ? 'Gemini AI দিয়ে ফাইল দিন (PDF, JPG, PNG, WebP)' : 'Upload with Gemini AI (PDF, JPG, PNG, WebP)')
-                          : (isBn ? 'Tesseract অফলাইন OCR চালান (PDF, JPG, PNG)' : 'Run In-Browser Tesseract OCR (PDF, JPG, PNG)')}
+                      {selectedOcrEngine === 'chandra'
+                        ? (isBn ? 'Chandra OCR দিয়ে ফাইল দিন (PDF, ছবি, হাতের লেখা চালান — ২০MB)' : 'Upload with Datalab Chandra OCR (PDF, Images, Handwritten Challans — 20MB)')
+                        : selectedOcrEngine === 'markitdown'
+                          ? (isBn ? 'MarkItDown দিয়ে ফাইল দিন (PDF, ছবি, DOCX, XLSX)' : 'Convert with Microsoft MarkItDown (PDF, Images, DOCX, XLSX)')
+                          : selectedOcrEngine === 'gemini'
+                            ? (isBn ? 'Gemini AI দিয়ে ফাইল দিন (PDF, JPG, PNG, WebP)' : 'Upload with Gemini AI (PDF, JPG, PNG, WebP)')
+                            : (isBn ? 'Tesseract অফলাইন OCR চালান (PDF, JPG, PNG)' : 'Run In-Browser Tesseract OCR (PDF, JPG, PNG)')}
                     </span>
                   </>
                 )}
@@ -1214,7 +1402,7 @@ export default function NBRMarkupScriptHub({
                     <span className="leading-relaxed">{uploadError}</span>
                   </div>
 
-                  {fallbackFile && (canRunMarkItDownFallback || canRunGeminiFallback || canRunTesseractFallback) && (
+                  {fallbackFile && (canRunChandraFallback || canRunMarkItDownFallback || canRunGeminiFallback || canRunTesseractFallback) && (
                     <div className="pt-2 border-t border-rose-200 space-y-2">
                       <span className="text-[11px] font-bold text-rose-900 block">
                         {isBn
@@ -1222,11 +1410,21 @@ export default function NBRMarkupScriptHub({
                           : 'Would you like to retry processing this file with an alternative engine?'}
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
+                        {canRunChandraFallback && (
+                          <button
+                            type="button"
+                            onClick={() => runChandraOcr(fallbackFile)}
+                            className="px-3 py-1.5 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                          >
+                            <Table2 size={13} />
+                            {isBn ? 'Datalab Chandra OCR চালান' : 'Run Datalab Chandra OCR'}
+                          </button>
+                        )}
                         {canRunMarkItDownFallback && (
                           <button
                             type="button"
                             onClick={() => runMarkItDownConversion(fallbackFile)}
-                            className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                            className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
                           >
                             <Sparkles size={13} />
                             {isBn ? 'Microsoft MarkItDown চালান' : 'Run Microsoft MarkItDown'}
@@ -1236,7 +1434,7 @@ export default function NBRMarkupScriptHub({
                           <button
                             type="button"
                             onClick={() => runGeminiOcr(fallbackFile)}
-                            className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white rounded-lg text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                            className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white rounded-lg text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
                           >
                             <ShieldCheck size={13} />
                             {isBn ? 'Gemini AI চালান' : 'Run Gemini AI OCR'}
@@ -1246,7 +1444,7 @@ export default function NBRMarkupScriptHub({
                           <button
                             type="button"
                             onClick={() => runTesseractFallback(fallbackFile)}
-                            className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-900 text-white rounded-lg text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                            className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-900 text-white rounded-lg text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
                           >
                             <ScanText size={13} />
                             {isBn ? 'Tesseract ফলব্যাক চালান' : 'Run Tesseract Fallback'}
@@ -1259,14 +1457,86 @@ export default function NBRMarkupScriptHub({
               )}
 
               {lastOcrNotice && !uploadError && (
-                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium flex items-center justify-between">
+                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium flex items-center justify-between gap-2">
                   <span>✓ {lastOcrNotice}</span>
                   <button
+                    type="button"
                     onClick={() => setLastOcrNotice(null)}
-                    className="text-emerald-600 hover:text-emerald-800 cursor-pointer"
+                    className="text-emerald-600 hover:text-emerald-800 cursor-pointer shrink-0"
                   >
                     <X size={12} />
                   </button>
+                </div>
+              )}
+
+              {/* Chandra Layout, Checkbox & Handwriting Summary Strip */}
+              {chandraMeta && (
+                <div className="p-3.5 rounded-xl bg-cyan-50/70 border border-cyan-200 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-cyan-950">
+                      <span className="px-2 py-0.5 rounded bg-cyan-900 text-white font-mono text-[10px]">
+                        {chandraMeta.engineLabel}
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        {chandraMeta.stats.tableCount} {isBn ? 'টেবিল' : 'Tables'}
+                      </span>
+                      <span>•</span>
+                      <span className="font-mono tabular-nums">
+                        {chandraMeta.stats.checkboxCount} {isBn ? 'চেকবক্স' : 'Checkboxes'}
+                      </span>
+                      <span>•</span>
+                      <span className="font-mono tabular-nums">
+                        {chandraMeta.stats.handwrittenCount} {isBn ? 'হাতের লেখা' : 'Handwritten'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowChandraJson((v) => !v)}
+                      className="text-[10px] font-black text-cyan-800 hover:text-cyan-950 underline cursor-pointer whitespace-nowrap"
+                    >
+                      {showChandraJson
+                        ? (isBn ? 'JSON লুকান' : 'Hide JSON')
+                        : (isBn ? 'Chandra JSON দেখুন' : 'Inspect Chandra JSON')}
+                    </button>
+                  </div>
+
+                  {chandraMeta.json.checkboxes.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {chandraMeta.json.checkboxes.slice(0, 8).map((cb, i) => (
+                        <span
+                          key={i}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                            cb.checked
+                              ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                              : 'bg-white text-zinc-600 border-zinc-200'
+                          }`}
+                        >
+                          <CheckSquare size={10} />
+                          <span>{cb.checked ? '[✓]' : '[ ]'} {cb.label}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {chandraMeta.json.handwritingSpans.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {chandraMeta.json.handwritingSpans.slice(0, 6).map((hw, i) => (
+                        <span
+                          key={i}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono bg-amber-50 text-amber-900 border border-amber-200"
+                        >
+                          <PenTool size={10} className="text-amber-700" />
+                          <span>{hw.fieldHint ? `${hw.fieldHint}: ` : ''}{hw.text}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {showChandraJson && (
+                    <pre className="p-2.5 rounded-lg bg-zinc-950 text-cyan-100 text-[10px] font-mono overflow-x-auto max-h-52">
+                      {JSON.stringify(chandraMeta.json, null, 2)}
+                    </pre>
+                  )}
                 </div>
               )}
             </div>

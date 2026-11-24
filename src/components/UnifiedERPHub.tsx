@@ -26,7 +26,7 @@ interface UnifiedERPHubProps {
   defaultTab?: 'odoo-live' | 'erpnext' | 'odoo-guide';
 }
 
-export default function UnifiedERPHub({ language = 'en', defaultTab = 'odoo-live' }: UnifiedERPHubProps) {
+export default function UnifiedERPHub({ language = 'bn', defaultTab = 'odoo-live' }: UnifiedERPHubProps) {
   const [activeTab, setActiveTab] = useState<'odoo-live' | 'erpnext' | 'odoo-guide'>(defaultTab);
   const isBn = language === 'bn';
 

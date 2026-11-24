@@ -16,8 +16,19 @@ import {
   HelpCircle,
   Calculator,
   ArrowRight,
-  Eye
+  Eye,
+  CheckSquare,
+  PenTool,
+  Table2,
+  FileCode
 } from "lucide-react";
+import {
+  callChandraOcr,
+  chandraResultToInvoiceItems,
+  chandraResultToNBRData,
+  ChandraOcrResult
+} from "../utils/chandraOcrClient";
+import type { NBRDocumentData } from "../utils/nbrScriptGenerator";
 
 export interface InvoiceItem {
   invoice_number: string;
@@ -30,6 +41,7 @@ export interface InvoiceItem {
 
 interface AllInOneInvoiceOCRProps {
   language?: 'en' | 'bn';
+  onSendToNbrHub?: (markdown: string, nbrData: NBRDocumentData) => void;
 }
 
 // ১. ব্রাউজারে ছবি রিসাইজ ও কমপ্রেস করার ফাংশন (PDF হলে অপরিবর্তিত রাখবে)
@@ -110,26 +122,76 @@ const SAMPLE_INVOICES: InvoiceItem[] = [
   },
 ];
 
-export default function AllInOneInvoiceOCR({ language = 'bn' }: AllInOneInvoiceOCRProps) {
+export default function AllInOneInvoiceOCR({ language = 'bn', onSendToNbrHub }: AllInOneInvoiceOCRProps) {
   const isBn = language === 'bn';
   const [files, setFiles] = useState<FileList | null>(null);
   const [status, setStatus] = useState<string>("");
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [useChandraMode, setUseChandraMode] = useState<boolean>(true);
+  const [chandraResults, setChandraResults] = useState<ChandraOcrResult[]>([]);
+  const [scanSuccessNotice, setScanSuccessNotice] = useState<string | null>(null);
 
   // ২. ছবি আপলোড ও স্ক্যান হ্যান্ডলার
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setScanSuccessNotice(null);
     if (!files || files.length === 0) {
-      alert(isBn ? "অনুগ্রহ করে ছবি বা PDF সিলেক্ট করুন!" : "Please select an image or PDF file!");
+      setErrorMessage(isBn ? "অনুগ্রহ করে ছবি বা PDF সিলেক্ট করুন!" : "Please select an image or PDF file!");
       return;
     }
 
     try {
+      const fileList = Array.from(files);
+
+      if (useChandraMode) {
+        const extractedRows: InvoiceItem[] = [];
+        const batchChandraResults: ChandraOcrResult[] = [];
+
+        for (let i = 0; i < fileList.length; i++) {
+          const originalFile = fileList[i];
+          setStatus(
+            isBn
+              ? `Chandra OCR (${i + 1}/${fileList.length}): ${originalFile.name}...`
+              : `Chandra OCR (${i + 1}/${fileList.length}): ${originalFile.name}...`
+          );
+          const optimized = originalFile.type.startsWith("image/")
+            ? await compressImage(originalFile)
+            : originalFile;
+          const result = await callChandraOcr(optimized, {
+            documentType: 'mushak_6_3',
+            detectCheckboxes: true,
+            recognizeHandwriting: true,
+            outputFormat: 'all'
+          });
+          batchChandraResults.push(result);
+          const items = chandraResultToInvoiceItems(result).map((item) => ({
+            invoice_number: item.invoice_number,
+            vendor_name: item.vendor_name,
+            date: item.date,
+            subtotal: item.subtotal,
+            vat_amount: item.vat_amount,
+            total_amount: item.total_amount
+          }));
+          extractedRows.push(...items);
+        }
+
+        if (extractedRows.length > 0) {
+          setInvoices((prev) => [...prev, ...extractedRows]);
+        }
+        setChandraResults((prev) => [...prev, ...batchChandraResults]);
+        setScanSuccessNotice(
+          isBn
+            ? `Datalab Chandra OCR দিয়ে ${fileList.length}টি ফাইল থেকে ${extractedRows.length}টি ইনভয়েস/চালান সারি এক্সট্র্যাক্ট করা হয়েছে।`
+            : `Datalab Chandra OCR extracted ${extractedRows.length} invoice/challan row(s) from ${fileList.length} file(s).`
+        );
+        return;
+      }
+
       setStatus(isBn ? "ছবিগুলো অপটিমাইজ করা হচ্ছে..." : "Optimizing & compressing files...");
       const compressedFiles = await Promise.all(
-        Array.from(files).map((file) => compressImage(file))
+        fileList.map((file) => compressImage(file))
       );
 
       setStatus(isBn ? "Gemini AI দিয়ে স্ক্যান হচ্ছে..." : "Scanning with Gemini AI...");
@@ -181,14 +243,51 @@ export default function AllInOneInvoiceOCR({ language = 'bn' }: AllInOneInvoiceO
           },
         ]);
       } else {
-        alert(data?.error || (isBn ? "ডেটা পাওয়া যায়নি!" : "No invoice data detected!"));
+        setErrorMessage(data?.error || (isBn ? "ডেটা পাওয়া যায়নি!" : "No invoice data detected!"));
       }
     } catch (err: any) {
       console.error("Batch OCR error:", err);
       setErrorMessage(err.message || (isBn ? "স্ক্যান করতে সমস্যা হয়েছে!" : "Scan failed!"));
-      alert(err.message || (isBn ? "স্ক্যান করতে সমস্যা হয়েছে!" : "Failed to scan documents!"));
     } finally {
       setStatus("");
+    }
+  };
+
+  const handleSendBatchToNbrHub = () => {
+    if (chandraResults.length === 0) return;
+    const combinedMarkdown = chandraResults
+      .map((r) => `## ${r.filename}\n\n${r.markdown}`)
+      .join('\n\n---\n\n');
+    const convertedList = chandraResults.map((r) => chandraResultToNBRData(r));
+    const first = convertedList[0] || { challans: [] };
+    const mergedChallans = convertedList.flatMap((d) => d.challans || []).map((c, idx) => ({
+      ...c,
+      sl: idx + 1
+    }));
+    const mergedData: NBRDocumentData = {
+      ...first,
+      challans: mergedChallans.length > 0
+        ? mergedChallans
+        : invoices.map((inv, idx) => ({
+            sl: idx + 1,
+            month: '',
+            depositingAuthority: inv.vendor_name,
+            paymentDocType: 'Challan',
+            challanRefNo: inv.invoice_number,
+            challanDate: inv.date,
+            challanAmount: Number(inv.total_amount) || 0,
+            claimedAmount: Number(inv.vat_amount) || 0
+          }))
+    };
+
+    if (onSendToNbrHub) {
+      onSendToNbrHub(combinedMarkdown, mergedData);
+    } else {
+      window.dispatchEvent(
+        new CustomEvent('openNbrScriptWithChandra', {
+          detail: { markdown: combinedMarkdown, data: mergedData }
+        })
+      );
     }
   };
 
@@ -230,10 +329,10 @@ export default function AllInOneInvoiceOCR({ language = 'bn' }: AllInOneInvoiceO
   };
 
   const handleClearAll = () => {
-    if (invoices.length === 0) return;
-    if (confirm(isBn ? "আপনি কি সম্পূর্ণ তালিকা মুছতে চান?" : "Are you sure you want to clear the entire list?")) {
-      setInvoices([]);
-    }
+    if (invoices.length === 0 && chandraResults.length === 0) return;
+    setInvoices([]);
+    setChandraResults([]);
+    setScanSuccessNotice(null);
   };
 
   // ৫. সর্বমোট হিসাব (Auto Calculation)
@@ -370,10 +469,52 @@ export default function AllInOneInvoiceOCR({ language = 'bn' }: AllInOneInvoiceO
                 : 'Select one or more images (JPG, PNG, WebP) or PDFs at once.'}
             </p>
           </div>
-          <span className="text-[11px] font-mono text-zinc-400 bg-zinc-100 px-2.5 py-1 rounded-md font-bold self-start sm:self-auto">
-            {files ? `${files.length} ${isBn ? 'টি ফাইল সিলেক্ট করা হয়েছে' : 'files selected'}` : (isBn ? 'কোনো ফাইল সিলেক্ট করা হয়নি' : 'No files selected')}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-zinc-100 border border-zinc-200">
+              <button
+                type="button"
+                onClick={() => setUseChandraMode(true)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-black transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  useChandraMode
+                    ? 'bg-cyan-700 text-white shadow-xs'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                <Table2 size={12} />
+                <span>Chandra OCR</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setUseChandraMode(false)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-black transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  !useChandraMode
+                    ? 'bg-blue-700 text-white shadow-xs'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                <Sparkles size={12} />
+                <span>Standard Batch</span>
+              </button>
+            </div>
+            <span className="text-[11px] font-mono text-zinc-400 bg-zinc-100 px-2.5 py-1 rounded-md font-bold">
+              {files ? `${files.length} ${isBn ? 'টি ফাইল সিলেক্ট করা হয়েছে' : 'files selected'}` : (isBn ? 'কোনো ফাইল সিলেক্ট করা হয়নি' : 'No files selected')}
+            </span>
+          </div>
         </div>
+
+        {useChandraMode && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-cyan-50/80 border border-cyan-200/80 text-cyan-950 text-[11px] flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold flex items-center gap-1.5">
+              <Table2 size={13} className="text-cyan-700 shrink-0" />
+              {isBn
+                ? 'datalab-to/chandra মোড সক্রিয়: মূসক ৬.৩ টেবিল, চেকবক্স এবং হাতে লেখা বাংলা/ইংরেজি চালান নিখুঁতভাবে শনাক্ত করবে।'
+                : 'datalab-to/chandra mode active: extracts Mushak 6.3 tables, NBR checkboxes & handwritten Bengali/English challans.'}
+            </span>
+            <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-100 text-cyan-900">
+              API → CLI → Vision Hybrid
+            </span>
+          </div>
+        )}
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <label className="flex-1 flex items-center gap-3 px-4 py-3 bg-zinc-50 border border-dashed border-zinc-300 hover:border-blue-500 rounded-xl cursor-pointer text-xs font-bold text-zinc-700 hover:text-blue-700 transition-all">
@@ -395,10 +536,12 @@ export default function AllInOneInvoiceOCR({ language = 'bn' }: AllInOneInvoiceO
           <button
             type="submit"
             disabled={status !== ""}
-            className={`px-6 py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 cursor-pointer shrink-0 ${
+            className={`px-6 py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 cursor-pointer shrink-0 whitespace-nowrap ${
               status !== ""
                 ? "bg-zinc-400 text-white cursor-not-allowed"
-                : "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20"
+                : useChandraMode
+                  ? "bg-cyan-700 hover:bg-cyan-800 text-white shadow-cyan-700/20"
+                  : "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20"
             }`}
           >
             {status !== "" ? (
@@ -408,12 +551,23 @@ export default function AllInOneInvoiceOCR({ language = 'bn' }: AllInOneInvoiceO
               </>
             ) : (
               <>
-                <Sparkles size={15} />
-                <span>{isBn ? "🔍 স্ক্যান করুন (Batch OCR)" : "🔍 Scan Batch"}</span>
+                {useChandraMode ? <Table2 size={15} /> : <Sparkles size={15} />}
+                <span>
+                  {useChandraMode
+                    ? (isBn ? "Chandra Batch OCR চালান" : "Run Chandra Batch OCR")
+                    : (isBn ? "স্ক্যান করুন (Batch OCR)" : "Scan Batch")}
+                </span>
               </>
             )}
           </button>
         </div>
+
+        {scanSuccessNotice && !errorMessage && (
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs flex items-center gap-2 font-semibold">
+            <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+            <span>{scanSuccessNotice}</span>
+          </div>
+        )}
 
         {errorMessage && (
           <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center gap-2">
@@ -422,6 +576,70 @@ export default function AllInOneInvoiceOCR({ language = 'bn' }: AllInOneInvoiceO
           </div>
         )}
       </form>
+
+      {/* Chandra Extracted Checkboxes, Handwriting & 1-Click NBR Script Hub Handoff */}
+      {chandraResults.length > 0 && (
+        <div className="p-5 bg-cyan-50/60 border border-cyan-200 rounded-2xl space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <h4 className="text-sm font-black text-cyan-950 flex items-center gap-2">
+                <Table2 size={16} className="text-cyan-700" />
+                <span>
+                  {isBn
+                    ? `Datalab Chandra OCR বিশ্লেষণ (${chandraResults.length} টি ডকুমেন্ট)`
+                    : `Datalab Chandra OCR Intelligence (${chandraResults.length} document${chandraResults.length > 1 ? 's' : ''})`}
+                </span>
+              </h4>
+              <p className="text-[11px] text-cyan-800 font-mono tabular-nums">
+                {chandraResults.reduce((s, r) => s + r.stats.tableCount, 0)} {isBn ? 'টেবিল' : 'Tables'} •{' '}
+                {chandraResults.reduce((s, r) => s + r.stats.checkboxCount, 0)} {isBn ? 'চেকবক্স' : 'Checkboxes'} •{' '}
+                {chandraResults.reduce((s, r) => s + r.stats.handwrittenCount, 0)} {isBn ? 'হাতের লেখা' : 'Handwritten spans'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSendBatchToNbrHub}
+              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <FileCode size={14} />
+              <span>{isBn ? '১-ক্লিকে NBR Script Hub-এ পাঠান' : '1-Click Send to NBR Script Hub'}</span>
+              <ArrowRight size={13} />
+            </button>
+          </div>
+
+          {chandraResults.some((r) => r.json.checkboxes.length > 0) && (
+            <div className="flex flex-wrap gap-1.5">
+              {chandraResults.flatMap((r) => r.json.checkboxes).slice(0, 12).map((cb, idx) => (
+                <span
+                  key={idx}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                    cb.checked
+                      ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                      : 'bg-white text-zinc-600 border-zinc-200'
+                  }`}
+                >
+                  <CheckSquare size={11} />
+                  <span>{cb.checked ? '[✓]' : '[ ]'} {cb.label}</span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {chandraResults.some((r) => r.json.handwritingSpans.length > 0) && (
+            <div className="flex flex-wrap gap-1.5">
+              {chandraResults.flatMap((r) => r.json.handwritingSpans).slice(0, 10).map((hw, idx) => (
+                <span
+                  key={idx}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono bg-amber-50 text-amber-950 border border-amber-200"
+                >
+                  <PenTool size={11} className="text-amber-700" />
+                  <span>{hw.fieldHint ? `${hw.fieldHint}: ` : ''}{hw.text}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* এডিটেবল টেবিল ও ডাউনলোড বাটন */}
       {invoices.length > 0 ? (
