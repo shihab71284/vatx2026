@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { 
   Calculator, 
   Calendar,
@@ -1261,13 +1262,20 @@ export default function App() {
         
         <div className="max-w-6xl mx-auto pt-12 mt-12 border-t border-zinc-50 flex flex-col md:flex-row justify-between items-center gap-4">
           <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">© 2026 VATX.BD • AI COMPLIANCE ENGINE</p>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-500">
+            <a href="/guides/" className="hover:text-zinc-900 font-medium">VAT &amp; Tax Guides</a>
+            <a href="/about/" className="hover:text-zinc-900">About</a>
+            <a href="/contact/" className="hover:text-zinc-900">Contact</a>
+            <a href="/privacy/" className="hover:text-zinc-900">Privacy</a>
+            <a href="/terms/" className="hover:text-zinc-900">Terms</a>
+            <a href="/cookies/" className="hover:text-zinc-900">Cookies</a>
             <button onClick={() => setLanguage(language === 'bn' ? 'en' : 'bn')} className="text-xs font-black text-zinc-400 hover:text-zinc-900 transition-colors uppercase tracking-widest">
               {language === 'bn' ? 'ENGLISH VERSION' : 'বাংলা সংস্করণ'}
             </button>
           </div>
         </div>
       </footer>
+      <CookieConsentBanner />
     </div>
   );
 }
