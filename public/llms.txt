@@ -1,20 +1,39 @@
-# vatx.bd
+# VATX.BD — Bangladesh VAT, Income Tax & Salary Challan Advisory
 
-vatx.bd — VAT and income tax tools and services for Bangladesh (VAT calculator, Mushak 9.1 tools, NBR filing automation, OCR, challan verification), based in Chittagong.
+VATX.BD is a Bangladesh tax, VAT, VDS, TDS, and Treasury Challan compliance platform and advisory service based in Chittagong, Bangladesh.
 
-## Key pages
+## Interactive Tools & Calculators
 
-- Homepage (all tools and services): https://vatx.bd/
+- Main Platform (VAT, Mushak 9.1, VDS, TDS, Challan Suite): https://vatx.bd/
+- Bangladesh VAT & VDS Calculator: https://vatx.bd/tools/vat-calculator/
+- Bangladesh Salary Income Tax & Monthly TDS Calculator (FY 2026-27): https://vatx.bd/tools/salary-tax-calculator/
+
+## VAT, Tax & NBR Compliance Guides
+
+- All Guides Index: https://vatx.bd/guides/
+- Bangladesh VAT Rate 2026: https://vatx.bd/guides/vat-rate-bangladesh-2026/
+- Mushak 6.3 Tax Invoice Guide: https://vatx.bd/guides/mushak-6-3-tax-invoice/
+- Mushak 9.1 Monthly VAT Return Guide: https://vatx.bd/guides/mushak-9-1-monthly-return/
+- VDS (VAT Deduction at Source) Rules: https://vatx.bd/guides/vds-vat-deduction-at-source/
+- Salary Tax & Monthly TDS 2026: https://vatx.bd/guides/salary-tax-tds-2026/
+- NBR Treasury Challan & Economic Codes: https://vatx.bd/guides/treasury-challan-codes-bd/
+- Car AIT & CC-Based Advance Income Tax Rates: https://vatx.bd/guides/car-ait-cc-rates-bd/
+- Bangladesh Income Tax Slabs 2026-27: https://vatx.bd/guides/income-tax-slabs-2026-27/
+- Investment Tax Rebate Rules: https://vatx.bd/guides/investment-tax-rebate-rules/
+- BIN / VAT Registration Guide: https://vatx.bd/guides/bin-vat-registration-guide/
+
+## Company & Legal
+
+- About: https://vatx.bd/about/
+- Contact: https://vatx.bd/contact/
+- Privacy Policy: https://vatx.bd/privacy/
+- Terms of Service: https://vatx.bd/terms/
+- Cookie Policy: https://vatx.bd/cookies/
 - Sitemap: https://vatx.bd/sitemap.xml
-- This file: https://vatx.bd/llms.txt
 
-## About
+## Contact & Local Office
 
-vatx.bd helps Bangladeshi businesses and individuals with VAT and income tax compliance: VAT calculation and Mushak 9.1-related tools, income tax return and VAT registration support, NBR Private Salary ledger scripts generated from documents or markup text, Bengali/English OCR for invoices and tax documents, e-challan verification, and filing-deadline information. The interface is bilingual (English and Bangla). General information on the site is not a substitute for professional tax advice.
-
-## Contact
-
-- Address: 114, Alkaran, GPO, Kotowali, Chittagong, 4000
-- Phone: +8801578-367800
+- Name: VATX.BD — Tax, VAT & Salary Challan Advisory
+- Address: 114, Alkaran, GPO, Kotowali, Chittagong - 4000, Bangladesh
+- Phone: +8801917179881, +8801578367800
 - Email: vatx.bd@gmail.com
-- Website: https://vatx.bd/

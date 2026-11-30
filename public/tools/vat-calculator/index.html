@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-M5NGB5BX67"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag("js", new Date());
+    gtag("config", "G-M5NGB5BX67");
+  </script>
+  <title>বাংলাদেশ ভ্যাট ও VDS ক্যালকুলেটর ২০২৬ (VAT Calculator BD) | VATX.BD</title>
+  <meta name="description" content="বাংলাদেশের ১৫%, ১০%, ৭.৫% ও ৫% ভ্যাট (Inclusive ও Exclusive), VDS (উৎসে ভ্যাট কর্তন) এবং ট্রেজারি চালানের হিসাব সেকেন্ডের মধ্যে বের করুন।" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://vatx.bd/tools/vat-calculator/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="VATX.BD" />
+  <meta property="og:title" content="বাংলাদেশ ভ্যাট ও VDS ক্যালকুলেটর ২০২৬ | VATX.BD" />
+  <meta property="og:description" content="১৫%, ১০%, ৭.৫% ও ৫% ভ্যাট, Inclusive/Exclusive হিসাব এবং VDS কর্তন ক্যালকুলেটর।" />
+  <meta property="og:url" content="https://vatx.bd/tools/vat-calculator/" />
+  <meta property="og:image" content="https://vatx.bd/og-image.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": "https://vatx.bd/tools/vat-calculator/#app",
+        "name": "Bangladesh VAT & VDS Calculator",
+        "url": "https://vatx.bd/tools/vat-calculator/",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "All",
+        "inLanguage": "bn",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BDT" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vatx.bd/" },
+          { "@type": "ListItem", "position": 2, "name": "Guides", "item": "https://vatx.bd/guides/" },
+          { "@type": "ListItem", "position": 3, "name": "VAT & VDS Calculator", "item": "https://vatx.bd/tools/vat-calculator/" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "ভ্যাট ইনক্লুসিভ (VAT Inclusive) মূল্যে ১৫% ভ্যাট বের করার সূত্র কী?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "মোট বিলের সাথে ভ্যাট অন্তর্ভুক্ত থাকলে ১৫% ভ্যাটের ক্ষেত্রে ভ্যাট অংশ বের করার সূত্র হলো: (মোট বিল × ১৫) ÷ ১১৫। যেমন ১,১৫০ টাকা বিলের মধ্যে ভ্যাট = (১১৫০ × ১৫) ÷ ১১৫ = ১৫০ টাকা।"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "কোন কোন ক্ষেত্রে ১৫% ভ্যাটে VDS (উৎসে ভ্যাট কর্তন) প্রযোজ্য নয়?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "সরবরাহকারী যদি ১৫% আদর্শ হারে বৈধ মূসক ৬.৩ (Mushak 6.3) চালান প্রদান করেন, তবে সাধারণত VDS কর্তন প্রযোজ্য হয় না। তবে হ্রাসকৃত হার (যেমন ৫%, ৭.৫%, ১০%) বা নির্দিষ্ট সেবায় VDS কর্তন বাধ্যতামূলক।"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',system-ui,sans-serif;background:#f8fafc;color:#0f172a;line-height:1.75;padding:1.5rem 1rem 4rem}
+    .wrap{max-width:860px;margin:0 auto}
+    nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:2rem;flex-wrap:wrap;gap:0.75rem}
+    nav a{color:#059669;text-decoration:none;font-weight:700;font-size:0.95rem}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:2rem;margin-bottom:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
+    h1{font-size:clamp(1.5rem,3vw,2.1rem);margin-bottom:0.6rem;color:#0f172a}
+    h2{font-size:1.25rem;margin:1.25rem 0 0.6rem;color:#065f46}
+    p{color:#334155;margin-bottom:0.85rem}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin:1rem 0}
+    label{display:block;font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;color:#1e293b}
+    input,select{width:100%;padding:0.7rem 0.85rem;border:1px solid #cbd5e1;border-radius:10px;font-size:1rem;background:#fff}
+    .btn{background:#059669;color:#fff;border:none;padding:0.85rem 1.5rem;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer;margin-top:0.5rem}
+    .btn:hover{background:#047857}
+    .result-box{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-top:1.25rem;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:1.25rem}
+    .res-item strong{display:block;font-size:1.35rem;color:#065f46}
+    .res-item span{font-size:0.85rem;color:#475569}
+    .cta{display:inline-block;margin-top:1rem;background:#0f172a;color:#fff;padding:0.7rem 1.25rem;border-radius:10px;text-decoration:none;font-weight:700;font-size:0.95rem}
+    footer{margin-top:2.5rem;text-align:center;color:#64748b;font-size:0.88rem}
+    footer a{color:#059669;text-decoration:none;margin:0 0.35rem}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a href="https://vatx.bd/">← VATX.BD মূল প্ল্যাটফর্ম</a>
+      <div>
+        <a href="https://vatx.bd/tools/salary-tax-calculator/">বেতন ট্যাক্স ক্যালকুলেটর</a> &middot;
+        <a href="https://vatx.bd/guides/">সকল গাইড</a> &middot;
+        <a href="https://vatx.bd/contact/">যোগাযোগ</a>
+      </div>
+    </nav>
+
+    <section class="card">
+      <h1>বাংলাদেশ ভ্যাট ও VDS ক্যালকুলেটর ২০২৬</h1>
+      <p>ভ্যাট এক্সক্লুসিভ (Exclusive) বা ইনক্লুসিভ (Inclusive) বিলের উপর ১৫%, ১০%, ৭.৫% বা ৫% হারে প্রদেয় ভ্যাট, মূল মূল্য এবং উৎসে ভ্যাট কর্তনের (VDS) পরিমাণ নির্ভুলভাবে হিসাব করুন।</p>
+
+      <div class="grid">
+        <div>
+          <label for="amount">মোট পরিমাণ (টাকা / BDT)</label>
+          <input type="number" id="amount" value="100000" min="0" step="any" oninput="calcVat()" />
+        </div>
+        <div>
+          <label for="rate">ভ্যাট হার (VAT Rate %)</label>
+          <select id="rate" onchange="calcVat()">
+            <option value="15">১৫% (আদর্শ হার / Standard)</option>
+            <option value="10">১০% (হ্রাসকৃত হার)</option>
+            <option value="7.5">৭.৫% (হ্রাসকৃত হার)</option>
+            <option value="5">৫% (হ্রাসকৃত / ট্রেডিং)</option>
+            <option value="2.4">২.৪% / ২% (নির্দিষ্ট সেবা)</option>
+          </select>
+        </div>
+        <div>
+          <label for="mode">হিসাবের ধরন (Calculation Mode)</label>
+          <select id="mode" onchange="calcVat()">
+            <option value="exclusive">VAT Exclusive (মূল মূল্যের উপর ভ্যাট যোগ)</option>
+            <option value="inclusive">VAT Inclusive (মোট বিলের ভেতর থেকে ভ্যাট বের করা)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="result-box" aria-live="polite">
+        <div class="res-item">
+          <strong id="baseVal">৳100,000.00</strong>
+          <span>ভ্যাট ছাড়া মূল মূল্য (Base Value)</span>
+        </div>
+        <div class="res-item">
+          <strong id="vatVal">৳15,000.00</strong>
+          <span>মোট ভ্যাট / VDS (VAT Amount)</span>
+        </div>
+        <div class="res-item">
+          <strong id="totalVal">৳115,000.00</strong>
+          <span>ভ্যাটসহ সর্বমোট বিল (Gross Total)</span>
+        </div>
+      </div>
+
+      <a href="https://vatx.bd/" class="cta">পূর্ণাঙ্গ মূসক ৯.১ ও চালান সফটওয়্যার দেখুন &rarr;</a>
+    </section>
+
+    <section class="card">
+      <h2>গুরুত্বপূর্ণ ভ্যাট ও VDS তথ্য</h2>
+      <p><strong>১. মূসক ৬.৩ ও VDS:</strong> ১৫% হারে বৈধ মূসক ৬.৩ (Mushak 6.3) চালান থাকলে সাধারণত VDS কর্তন করতে হয় না। হ্রাসকৃত হারে (৫%, ৭.৫%, ১০%) বা নির্দিষ্ট সেবায় VDS কর্তন বাধ্যতামূলক। বিস্তারিত পড়ুন: <a href="https://vatx.bd/guides/vds-vat-deduction-at-source/">VDS গাইড</a>।</p>
+      <p><strong>২. ট্রেজারি চালান:</strong> কর্তনকৃত VDS অর্থ ১৫ কার্যদিবসের মধ্যে সরকারি কোষাগারে এ-চালান (A-Challan) বা ট্রেজারি চালানের মাধ্যমে জমা দিতে হয়। দেখুন: <a href="https://vatx.bd/guides/treasury-challan-codes-bd/">ট্রেজারি চালান কোড তালিকা</a>।</p>
+    </section>
+
+    <footer>
+      <p>&copy; ২০২৬ VATX.BD — ১১৪, আলকরণ, জিপিও, কোতোয়ালী, চট্টগ্রাম-৪০০০ &middot; ফোন: +8801917179881</p>
+      <p style="margin-top:0.4rem"><a href="https://vatx.bd/about/">About</a> &middot; <a href="https://vatx.bd/privacy/">Privacy</a> &middot; <a href="https://vatx.bd/terms/">Terms</a> &middot; <a href="https://vatx.bd/cookies/">Cookies</a></p>
+    </footer>
+  </div>
+
+  <script>
+    function fmt(n) {
+      return '৳' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function calcVat() {
+      const amount = parseFloat(document.getElementById('amount').value) || 0;
+      const rate = parseFloat(document.getElementById('rate').value) || 0;
+      const mode = document.getElementById('mode').value;
+      let base = 0, vat = 0, total = 0;
+      if (mode === 'exclusive') {
+        base = amount;
+        vat = amount * (rate / 100);
+        total = base + vat;
+      } else {
+        total = amount;
+        vat = (amount * rate) / (100 + rate);
+        base = total - vat;
+      }
+      document.getElementById('baseVal').innerText = fmt(base);
+      document.getElementById('vatVal').innerText = fmt(vat);
+      document.getElementById('totalVal').innerText = fmt(total);
+    }
+    calcVat();
+  </script>
+</body>
+</html>
