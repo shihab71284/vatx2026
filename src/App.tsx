@@ -227,6 +227,7 @@ const DocumentScanner = lazy(() => import('./components/DocumentScanner'));
 const MVPFeaturesHub = lazy(() => import('./components/MVPFeaturesHub'));
 import CommandPalette from './components/CommandPalette';
 const CtgUnifiedTaxCalculator = lazy(() => import('./components/CtgUnifiedTaxCalculator'));
+const CustomsDutyCalculator = lazy(() => import('./components/CustomsDutyCalculator'));
 const DetailedIncomeTaxCalculator = lazy(() => import('./components/DetailedIncomeTaxCalculator'));
 const DashboardPieChart = lazy(() => import('./components/DashboardPieChart'));
 const ReportsCharts = lazy(() => import('./components/ReportsCharts'));
@@ -5318,6 +5319,7 @@ function BlogView() {
 function ToolsView({ setActiveTab }: { setActiveTab: (tab: Tab) => void }) {
   return (
     <div className="space-y-8">
+      <CustomsDutyCalculator />
       <h3 className="text-2xl font-bold">Additional Compliance Tools</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <ToolCard 

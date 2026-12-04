@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-M5NGB5BX67"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag("js", new Date());
+    gtag("config", "G-M5NGB5BX67");
+  </script>
+  <title>বাংলাদেশ কাস্টমস শুল্ক, TTI ও আমদানি ট্যাক্স ক্যালকুলেটর ২০২৬ | VATX.BD</title>
+  <meta name="description" content="বাংলাদেশের আমদানি পণ্যের কাস্টমস ডিউটি (CD), RD, SD, ১৫% VAT, ৫% AIT, AT এবং মোট করভার (TTI%) ও Landed Cost হিসাব করুন।" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://vatx.bd/tools/customs-duty-calculator/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="VATX.BD" />
+  <meta property="og:title" content="বাংলাদেশ কাস্টমস শুল্ক, TTI ও আমদানি ট্যাক্স ক্যালকুলেটর ২০২৬ | VATX.BD" />
+  <meta property="og:description" content="HS কোড প্রিসেট, কারেন্সি কনভার্টার ও ক্যাসকেডিং শুল্ক ওয়াটারফলসহ পূর্ণাঙ্গ কাস্টমস ডিউটি ক্যালকুলেটর।" />
+  <meta property="og:url" content="https://vatx.bd/tools/customs-duty-calculator/" />
+  <meta property="og:image" content="https://vatx.bd/og-image.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": "https://vatx.bd/tools/customs-duty-calculator/#app",
+        "name": "Bangladesh Customs Duty & TTI Calculator",
+        "url": "https://vatx.bd/tools/customs-duty-calculator/",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "All",
+        "inLanguage": "bn",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BDT" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vatx.bd/" },
+          { "@type": "ListItem", "position": 2, "name": "Guides", "item": "https://vatx.bd/guides/" },
+          { "@type": "ListItem", "position": 3, "name": "Customs Duty & TTI Calculator", "item": "https://vatx.bd/tools/customs-duty-calculator/" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "বাংলাদেশে আমদানি পণ্যের Assessable Value (AV) কীভাবে হিসাব করা হয়?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "NBR কাস্টমস নিয়ম অনুযায়ী FOB মূল্যের সাথে Freight ও Insurance যোগ করে CIF মূল্য বের করা হয় এবং তার সাথে ১% Landing Charge যোগ করে Assessable Value (AV) নির্ধারণ করা হয়।"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Total Tax Incidence (TTI) কীভাবে ক্যাসকেডিং নিয়মে হিসাব হয়?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "প্রথমে AV-এর উপর CD ও RD হিসাব হয়। এরপর (AV+CD+RD)-এর উপর SD, এবং (AV+CD+RD+SD)-এর উপর ১৫% VAT ও AT হিসাব করা হয়। আর ৫% AIT হিসাব হয় সরাসরি AV-এর উপর।"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',system-ui,sans-serif;background:#f8fafc;color:#0f172a;line-height:1.7;padding:1.5rem 1rem 4rem}
+    .wrap{max-width:920px;margin:0 auto}
+    nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.75rem;flex-wrap:wrap;gap:0.75rem}
+    nav a{color:#059669;text-decoration:none;font-weight:700;font-size:0.95rem}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:1.75rem;margin-bottom:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
+    h1{font-size:clamp(1.45rem,3vw,2.05rem);margin-bottom:0.5rem}
+    h2{font-size:1.2rem;margin:1rem 0 0.5rem;color:#065f46}
+    p{color:#334155;margin-bottom:0.85rem}
+    .presets{display:flex;flex-wrap:wrap;gap:0.5rem;margin:0.75rem 0 1.25rem}
+    .preset-btn{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:0.45rem 0.75rem;font-size:0.82rem;font-weight:700;cursor:pointer}
+    .preset-btn:hover{border-color:#059669;color:#059669}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:0.85rem;margin-bottom:1rem}
+    label{display:block;font-weight:700;font-size:0.82rem;margin-bottom:0.25rem;color:#334155}
+    input,select{width:100%;padding:0.6rem 0.75rem;border:1px solid #cbd5e1;border-radius:9px;font-size:0.95rem;background:#fff}
+    .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.9rem;margin:1.25rem 0;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:1.15rem}
+    .kpi strong{display:block;font-size:1.3rem;color:#065f46}
+    .kpi span{font-size:0.8rem;color:#475569}
+    .bar-row{margin-bottom:0.65rem}
+    .bar-head{display:flex;justify-content:space-between;font-size:0.84rem;font-weight:700;margin-bottom:0.2rem}
+    .bar-track{height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden}
+    .bar-fill{height:100%;border-radius:999px;background:#059669}
+    .cta-row{display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:1.25rem}
+    .cta{display:inline-block;background:#0f172a;color:#fff;padding:0.7rem 1.2rem;border-radius:10px;text-decoration:none;font-weight:700;font-size:0.9rem}
+    .cta-green{background:#059669}
+    footer{margin-top:2rem;text-align:center;color:#64748b;font-size:0.86rem}
+    footer a{color:#059669;text-decoration:none;margin:0 0.35rem}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a href="https://vatx.bd/">← VATX.BD মূল প্ল্যাটফর্ম</a>
+      <div>
+        <a href="https://vatx.bd/tools/vat-calculator/">ভ্যাট ক্যালকুলেটর</a> &middot;
+        <a href="https://vatx.bd/tools/salary-tax-calculator/">বেতন ট্যাক্স</a> &middot;
+        <a href="https://taxcalculator.bd/">TaxCalculator.BD</a> &middot;
+        <a href="https://psr.bd/calculators?tab=customs">PSR.BD</a>
+      </div>
+    </nav>
+
+    <section class="card">
+      <h1>বাংলাদেশ কাস্টমস শুল্ক, TTI ও আমদানি ব্যয় ক্যালকুলেটর ২০২৬</h1>
+      <p>NBR ক্যাসকেডিং সূত্র অনুযায়ী CIF + ১% ল্যান্ডিং চার্জ থেকে Assessable Value (AV), এবং CD, RD, SD, ১৫% VAT, ৫% AIT ও AT সহ মোট ট্যাক্স ও Landed Cost হিসাব করুন।</p>
+
+      <div class="presets">
+        <button type="button" class="preset-btn" onclick="setPreset(25,3,20,15,5,5)">Smartphone (HS 8517)</button>
+        <button type="button" class="preset-btn" onclick="setPreset(5,0,0,15,5,5)">Laptop (HS 8471)</button>
+        <button type="button" class="preset-btn" onclick="setPreset(0,0,0,0,5,0)">Solar Panel (HS 8541)</button>
+        <button type="button" class="preset-btn" onclick="setPreset(1,0,0,0,0,0)">Capital Machinery (HS 8479)</button>
+        <button type="button" class="preset-btn" onclick="setPreset(25,3,45,15,5,5)">Cosmetics (HS 3304)</button>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label for="cur">Currency</label>
+          <select id="cur" onchange="setFx()">
+            <option value="120">USD ($1 = ৳120)</option>
+            <option value="130">EUR (€1 = ৳130)</option>
+            <option value="16.6">CNY (¥1 = ৳16.6)</option>
+            <option value="1">BDT (৳1)</option>
+          </select>
+        </div>
+        <div><label for="fob">FOB Value</label><input type="number" id="fob" value="5000" oninput="calc()" /></div>
+        <div><label for="fx">Exchange Rate (BDT)</label><input type="number" id="fx" value="120" step="0.1" oninput="calc()" /></div>
+        <div>
+          <label for="imp">Importer Type</label>
+          <select id="imp" onchange="calc()">
+            <option value="commercial">Commercial (AT 5%)</option>
+            <option value="industrial">Industrial (AT ≤3%)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+        <div><label>CD %</label><input type="number" id="cd" value="25" step="0.5" oninput="calc()" /></div>
+        <div><label>RD %</label><input type="number" id="rd" value="3" step="0.5" oninput="calc()" /></div>
+        <div><label>SD %</label><input type="number" id="sd" value="20" step="0.5" oninput="calc()" /></div>
+        <div><label>VAT %</label><input type="number" id="vat" value="15" step="0.5" oninput="calc()" /></div>
+        <div><label>AIT %</label><input type="number" id="ait" value="5" step="0.5" oninput="calc()" /></div>
+        <div><label>AT %</label><input type="number" id="at" value="5" step="0.5" oninput="calc()" /></div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><strong id="avOut">৳618,120</strong><span>Assessable Value (CIF + 1%)</span></div>
+        <div class="kpi"><strong id="taxOut">৳552,168</strong><span>Total Customs Duties &amp; Taxes</span></div>
+        <div class="kpi"><strong id="ttiOut">89.33%</strong><span>Total Tax Incidence (TTI %)</span></div>
+        <div class="kpi"><strong id="landOut">৳1,170,288</strong><span>Total Landed Cost (BDT)</span></div>
+      </div>
+
+      <div id="waterfall"></div>
+
+      <div class="cta-row">
+        <button type="button" class="cta cta-green" style="border:none;cursor:pointer" onclick="window.print()">Print Duty Estimate</button>
+        <a href="https://taxcalculator.bd/" class="cta">HS Code CSV Bulk Calculator (TaxCalculator.BD) &rarr;</a>
+        <a href="https://psr.bd/calculators?tab=customs" class="cta">Import AIT &amp; Tax Return Credit (PSR.BD) &rarr;</a>
+      </div>
+    </section>
+
+    <footer>
+      <p>&copy; ২০২৬ VATX.BD — ১১৪, আলকরণ, জিপিও, কোতোয়ালী, চট্টগ্রাম-৪০০০ &middot; ফোন: +8801917179881</p>
+      <p style="margin-top:0.4rem"><a href="https://vatx.bd/guides/">Guides</a> &middot; <a href="https://vatx.bd/about/">About</a> &middot; <a href="https://vatx.bd/privacy/">Privacy</a> &middot; <a href="https://vatx.bd/terms/">Terms</a></p>
+    </footer>
+  </div>
+
+  <script>
+    function fmt(n){ return '৳' + Math.round(n).toLocaleString('en-US'); }
+    function setFx(){ document.getElementById('fx').value = document.getElementById('cur').value; calc(); }
+    function setPreset(cd,rd,sd,vat,ait,at){
+      document.getElementById('cd').value=cd;
+      document.getElementById('rd').value=rd;
+      document.getElementById('sd').value=sd;
+      document.getElementById('vat').value=vat;
+      document.getElementById('ait').value=ait;
+      document.getElementById('at').value=at;
+      calc();
+    }
+    function calc(){
+      const fob = (parseFloat(document.getElementById('fob').value)||0) * (parseFloat(document.getElementById('fx').value)||1);
+      const cif = fob * 1.02;
+      const av = cif * 1.01;
+      const cd = av * ((parseFloat(document.getElementById('cd').value)||0)/100);
+      const rd = av * ((parseFloat(document.getElementById('rd').value)||0)/100);
+      const sdBase = av + cd + rd;
+      const sd = sdBase * ((parseFloat(document.getElementById('sd').value)||0)/100);
+      const vatBase = sdBase + sd;
+      const vat = vatBase * ((parseFloat(document.getElementById('vat').value)||0)/100);
+      const ait = av * ((parseFloat(document.getElementById('ait').value)||0)/100);
+      const rawAt = parseFloat(document.getElementById('at').value)||0;
+      const effAt = document.getElementById('imp').value === 'industrial' ? Math.min(rawAt, 3) : rawAt;
+      const at = vatBase * (effAt/100);
+      const total = cd + rd + sd + vat + ait + at;
+      const tti = av > 0 ? (total/av)*100 : 0;
+
+      document.getElementById('avOut').innerText = fmt(av);
+      document.getElementById('taxOut').innerText = fmt(total);
+      document.getElementById('ttiOut').innerText = tti.toFixed(2) + '%';
+      document.getElementById('landOut').innerText = fmt(av + total);
+
+      const items = [
+        ['CD (Customs Duty)', cd, '#6366f1'],
+        ['RD (Regulatory Duty)', rd, '#0ea5e9'],
+        ['SD (Supplementary Duty)', sd, '#f59e0b'],
+        ['VAT (15% on AV+CD+RD+SD)', vat, '#10b981'],
+        ['AIT (5% Advance Income Tax)', ait, '#14b8a6'],
+        ['AT (Advance Tax)', at, '#f43f5e']
+      ];
+      document.getElementById('waterfall').innerHTML = items.map(([lbl,val,col]) => {
+        const pct = total > 0 ? Math.round((val/total)*100) : 0;
+        return `<div class="bar-row"><div class="bar-head"><span>${lbl}</span><span>${fmt(val)} (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(pct,val>0?3:0)}%;background:${col}"></div></div></div>`;
+      }).join('');
+    }
+    calc();
+  </script>
+</body>
+</html>
