@@ -55,6 +55,7 @@ export default function CustomsDutyCalculator() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTariff, setSelectedTariff] = useState<TariffRow | null>(null);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
 
   useEffect(() => {
     let active = true;
@@ -195,6 +196,22 @@ export default function CustomsDutyCalculator() {
             onChange={(e) => {
               setSearchQuery(e.target.value);
               setShowDropdown(true);
+              setActiveIdx(-1);
+            }}
+            onKeyDown={(e) => {
+              if (!showDropdown || searchResults.length === 0) return;
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setActiveIdx((prev) => (prev + 1) % searchResults.length);
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActiveIdx((prev) => (prev - 1 + searchResults.length) % searchResults.length);
+              } else if (e.key === "Enter" && activeIdx >= 0 && searchResults[activeIdx]) {
+                e.preventDefault();
+                applyTariffRow(searchResults[activeIdx]);
+              } else if (e.key === "Escape") {
+                setShowDropdown(false);
+              }
             }}
             placeholder="Type HS Code (e.g. 85171300, 01012900) or product name (e.g. Smartphone, Solar, Laptop)..."
             className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-9 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
