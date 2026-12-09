@@ -1,5 +1,16 @@
-import React, { useMemo, useState } from "react";
-import { Calculator, Printer, Ship, Sparkles } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Calculator, Printer, Search, Ship, Sparkles, X } from "lucide-react";
+
+interface TariffRow {
+  hs: string;
+  desc: string;
+  cd: number;
+  rd: number;
+  sd: number;
+  vat: number;
+  ait: number;
+  at: number;
+}
 
 interface HsPreset {
   code: string;
@@ -39,13 +50,69 @@ export default function CustomsDutyCalculator() {
   const [aitRate, setAitRate] = useState(5);
   const [atRate, setAtRate] = useState(5);
 
+  const [tariffDb, setTariffDb] = useState<TariffRow[]>([]);
+  const [tariffLoading, setTariffLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTariff, setSelectedTariff] = useState<TariffRow | null>(null);
+  const [showDropdown, setShowDropdown] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/data/tariff-db.json")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (active && Array.isArray(data)) setTariffDb(data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setTariffLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const searchResults = useMemo(() => {
+    if (!tariffDb.length) return [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return tariffDb.slice(0, 20);
+    const qDigits = q.replace(/[\s.]/g, "");
+    const prefix: TariffRow[] = [];
+    const rest: TariffRow[] = [];
+    for (let i = 0; i < tariffDb.length; i++) {
+      const row = tariffDb[i];
+      const hsLow = row.hs.toLowerCase();
+      if (qDigits && (hsLow.startsWith(qDigits) || hsLow.replace(/^0+/, "").startsWith(qDigits))) {
+        prefix.push(row);
+      } else if (hsLow.includes(qDigits || q) || row.desc.toLowerCase().includes(q)) {
+        rest.push(row);
+      }
+      if (prefix.length + rest.length >= 25 && prefix.length >= 25) break;
+    }
+    return prefix.concat(rest).slice(0, 25);
+  }, [tariffDb, searchQuery]);
+
+  const applyTariffRow = (row: TariffRow) => {
+    setSelectedTariff(row);
+    setSearchQuery(`${row.hs} — ${row.desc}`);
+    setCdRate(row.cd);
+    setRdRate(row.rd);
+    setSdRate(row.sd);
+    setVatRate(row.vat);
+    setAitRate(row.ait);
+    setAtRate(importerType === "industrial" && row.at <= 100 ? Math.min(row.at, 3) : row.at);
+    setShowDropdown(false);
+  };
+
   const applyPreset = (p: HsPreset) => {
+    setSelectedTariff(null);
+    setSearchQuery(p.label);
     setCdRate(p.cd);
     setRdRate(p.rd);
     setSdRate(p.sd);
     setVatRate(p.vat);
     setAitRate(p.ait);
-    setAtRate(importerType === "industrial" ? 0 : p.at);
+    setAtRate(importerType === "industrial" ? Math.min(p.at, 3) : p.at);
   };
 
   const handleCurrencyChange = (cur: string) => {
@@ -61,27 +128,27 @@ export default function CustomsDutyCalculator() {
     const landing = cif * 0.01;
     const av = cif + landing;
 
-    const cd = av * (cdRate / 100);
-    const rd = av * (rdRate / 100);
+    const cd = cdRate > 100 ? cdRate : av * (cdRate / 100);
+    const rd = rdRate > 100 ? rdRate : av * (rdRate / 100);
     const sdBase = av + cd + rd;
-    const sd = sdBase * (sdRate / 100);
+    const sd = sdRate > 500 ? sdRate : sdBase * (sdRate / 100);
     const vatBase = sdBase + sd;
-    const vat = vatBase * (vatRate / 100);
-    const ait = av * (aitRate / 100);
-    const effAtRate = importerType === "industrial" ? Math.min(atRate, 3) : atRate;
-    const at = vatBase * (effAtRate / 100);
+    const vat = vatRate > 100 ? vatRate : vatBase * (vatRate / 100);
+    const ait = aitRate > 100 ? aitRate : av * (aitRate / 100);
+    const effAtRate = atRate > 100 ? atRate : importerType === "industrial" ? Math.min(atRate, 3) : atRate;
+    const at = effAtRate > 100 ? effAtRate : vatBase * (effAtRate / 100);
 
     const totalTax = cd + rd + sd + vat + ait + at;
     const tti = av > 0 ? (totalTax / av) * 100 : 0;
     const landedCost = av + totalTax;
 
     const items = [
-      { label: "CD (Customs Duty)", val: cd, color: "bg-indigo-500" },
-      { label: "RD (Regulatory Duty)", val: rd, color: "bg-sky-500" },
-      { label: "SD (Supplementary Duty)", val: sd, color: "bg-amber-500" },
-      { label: "VAT (15% on AV+CD+RD+SD)", val: vat, color: "bg-emerald-500" },
-      { label: "AIT (Advance Income Tax)", val: ait, color: "bg-teal-500" },
-      { label: "AT (Advance Tax)", val: at, color: "bg-rose-500" },
+      { label: `CD (${cdRate > 100 ? `Fixed ৳${cdRate}` : `${cdRate}%`})`, val: cd, color: "bg-indigo-500" },
+      { label: `RD (${rdRate > 100 ? `Fixed ৳${rdRate}` : `${rdRate}%`})`, val: rd, color: "bg-sky-500" },
+      { label: `SD (${sdRate > 500 ? `Fixed ৳${sdRate}` : `${sdRate}%`})`, val: sd, color: "bg-amber-500" },
+      { label: `VAT (${vatRate > 100 ? `Fixed ৳${vatRate}` : `${vatRate}%`} on AV+CD+RD+SD)`, val: vat, color: "bg-emerald-500" },
+      { label: `AIT (${aitRate > 100 ? `Fixed ৳${aitRate}` : `${aitRate}%`})`, val: ait, color: "bg-teal-500" },
+      { label: `AT (${effAtRate > 100 ? `Fixed ৳${effAtRate}` : `${effAtRate}%`})`, val: at, color: "bg-rose-500" },
     ];
     return { cif, av, totalTax, tti, landedCost, items };
   }, [fobValue, fxRate, freightPct, insurancePct, cdRate, rdRate, sdRate, vatRate, aitRate, atRate, importerType]);
@@ -106,6 +173,69 @@ export default function CustomsDutyCalculator() {
         >
           <Printer size={14} /> Print Duty Estimate
         </button>
+      </div>
+
+      <div className="relative">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center justify-between">
+          <span className="flex items-center gap-1.5">
+            <Search size={13} className="text-emerald-500" /> Search Full NBR Tariff ({tariffDb.length > 0 ? `${tariffDb.length.toLocaleString()} HS Codes` : tariffLoading ? "Loading..." : "Presets Ready"})
+          </span>
+          {selectedTariff && (
+            <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+              Selected: {selectedTariff.hs}
+            </span>
+          )}
+        </label>
+        <div className="relative">
+          <input
+            type="text"
+            value={searchQuery}
+            onFocus={() => setShowDropdown(true)}
+            onBlur={() => setTimeout(() => setShowDropdown(false), 180)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setShowDropdown(true);
+            }}
+            placeholder="Type HS Code (e.g. 85171300, 01012900) or product name (e.g. Smartphone, Solar, Laptop)..."
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-9 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedTariff(null);
+              }}
+              aria-label="Clear HS search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+        {showDropdown && searchResults.length > 0 && (
+          <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg">
+            {searchResults.map((row) => (
+              <button
+                key={row.hs}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  applyTariffRow(row);
+                }}
+                className="w-full text-left px-3.5 py-2 text-xs hover:bg-emerald-50 dark:hover:bg-slate-800 border-b border-slate-100 dark:border-slate-800 last:border-b-0 flex items-center justify-between gap-2"
+              >
+                <span className="truncate">
+                  <strong className="font-mono text-emerald-600 dark:text-emerald-400 mr-2">{row.hs}</strong>
+                  <span className="text-slate-700 dark:text-slate-200">{row.desc}</span>
+                </span>
+                <span className="shrink-0 text-[11px] text-slate-500 font-mono">
+                  CD:{row.cd > 100 ? `৳${row.cd}` : `${row.cd}%`} SD:{row.sd > 500 ? `৳${row.sd}` : `${row.sd}%`} VAT:{row.vat > 100 ? `৳${row.vat}` : `${row.vat}%`}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div>
@@ -155,12 +285,12 @@ export default function CustomsDutyCalculator() {
 
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         {[
-          ["CD %", cdRate, setCdRate],
-          ["RD %", rdRate, setRdRate],
-          ["SD %", sdRate, setSdRate],
-          ["VAT %", vatRate, setVatRate],
-          ["AIT %", aitRate, setAitRate],
-          ["AT %", atRate, setAtRate],
+          [cdRate > 100 ? "CD (Fixed ৳)" : "CD %", cdRate, setCdRate],
+          [rdRate > 100 ? "RD (Fixed ৳)" : "RD %", rdRate, setRdRate],
+          [sdRate > 500 ? "SD (Fixed ৳)" : "SD %", sdRate, setSdRate],
+          [vatRate > 100 ? "VAT (Fixed ৳)" : "VAT %", vatRate, setVatRate],
+          [aitRate > 100 ? "AIT (Fixed ৳)" : "AIT %", aitRate, setAitRate],
+          [atRate > 100 ? "AT (Fixed ৳)" : "AT %", atRate, setAtRate],
         ].map(([label, val, setter]) => (
           <div key={String(label)}>
             <label className="block text-xs font-semibold text-slate-500 mb-1">{String(label)}</label>

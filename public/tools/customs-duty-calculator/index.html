@@ -116,6 +116,12 @@
       <h1>বাংলাদেশ কাস্টমস শুল্ক, TTI ও আমদানি ব্যয় ক্যালকুলেটর ২০২৬</h1>
       <p>NBR ক্যাসকেডিং সূত্র অনুযায়ী CIF + ১% ল্যান্ডিং চার্জ থেকে Assessable Value (AV), এবং CD, RD, SD, ১৫% VAT, ৫% AIT ও AT সহ মোট ট্যাক্স ও Landed Cost হিসাব করুন।</p>
 
+      <div style="position:relative;margin-bottom:1rem;">
+        <label for="hsSearch" id="hsSearchLabel">HS Code বা পণ্যের নাম দিয়ে খুঁজুন (৭,৪৫০+ NBR ট্যারিফ)</label>
+        <input type="text" id="hsSearch" placeholder="যেমন: 85171300, Smartphone, Solar, Laptop, Cosmetics..." autocomplete="off" oninput="filterHs(this.value)" onfocus="filterHs(this.value)" />
+        <div id="hsResults" style="display:none;position:absolute;left:0;right:0;z-index:20;max-height:240px;overflow-y:auto;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,0.08);margin-top:4px;"></div>
+      </div>
+
       <div class="presets">
         <button type="button" class="preset-btn" onclick="setPreset(25,3,20,15,5,5)">Smartphone (HS 8517)</button>
         <button type="button" class="preset-btn" onclick="setPreset(5,0,0,15,5,5)">Laptop (HS 8471)</button>
@@ -197,6 +203,70 @@
   </div>
 
   <script>
+    let tariffDb = [];
+    fetch('/data/tariff-db.json')
+      .then(r => r.ok ? r.json() : [])
+      .then(data => {
+        if (Array.isArray(data)) {
+          tariffDb = data;
+          const lbl = document.getElementById('hsSearchLabel');
+          if (lbl) lbl.innerText = `HS Code বা পণ্যের নাম দিয়ে খুঁজুন (${tariffDb.length.toLocaleString()}টি NBR ট্যারিফ লোড হয়েছে)`;
+        }
+      }).catch(() => {});
+
+    function filterHs(query) {
+      const box = document.getElementById('hsResults');
+      if (!box) return;
+      if (!tariffDb.length) { box.style.display = 'none'; return; }
+      const q = (query || '').trim().toLowerCase();
+      const qDigits = q.replace(/[\s.]/g, '');
+      let matches = [];
+      if (!q) {
+        matches = tariffDb.slice(0, 20);
+      } else {
+        const prefix = [], rest = [];
+        for (let i = 0; i < tariffDb.length; i++) {
+          const row = tariffDb[i];
+          const hsLow = row.hs.toLowerCase();
+          if (qDigits && (hsLow.startsWith(qDigits) || hsLow.replace(/^0+/, '').startsWith(qDigits))) {
+            prefix.push(row);
+          } else if (hsLow.includes(qDigits || q) || row.desc.toLowerCase().includes(q)) {
+            rest.push(row);
+          }
+          if (prefix.length >= 25) break;
+        }
+        matches = prefix.concat(rest).slice(0, 25);
+      }
+      if (!matches.length) {
+        box.innerHTML = '<div style="padding:0.6rem 0.75rem;font-size:0.82rem;color:var(--muted);">কোনো HS Code পাওয়া যায়নি</div>';
+        box.style.display = 'block';
+        return;
+      }
+      box.innerHTML = matches.map((r, idx) => {
+        const cdT = r.cd > 100 ? '৳' + r.cd : r.cd + '%';
+        const sdT = r.sd > 500 ? '৳' + r.sd : r.sd + '%';
+        const vatT = r.vat > 100 ? '৳' + r.vat : r.vat + '%';
+        return `<div data-idx="${idx}" onmousedown="pickHs('${r.hs}')" style="padding:0.5rem 0.75rem;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.82rem;display:flex;justify-content:space-between;gap:0.5rem;"><span><strong style="color:#059669;font-family:monospace;">${r.hs}</strong> — ${r.desc}</span><span style="color:var(--muted);white-space:nowrap;font-family:monospace;">CD:${cdT} SD:${sdT} VAT:${vatT}</span></div>`;
+      }).join('');
+      box.style.display = 'block';
+    }
+
+    function pickHs(hs) {
+      const row = tariffDb.find(r => r.hs === hs);
+      if (!row) return;
+      document.getElementById('hsSearch').value = `${row.hs} — ${row.desc}`;
+      document.getElementById('hsResults').style.display = 'none';
+      setPreset(row.cd, row.rd, row.sd, row.vat, row.ait, row.at);
+    }
+
+    document.addEventListener('click', (e) => {
+      const box = document.getElementById('hsResults');
+      const inp = document.getElementById('hsSearch');
+      if (box && e.target !== box && e.target !== inp && !box.contains(e.target)) {
+        box.style.display = 'none';
+      }
+    });
+
     function fmt(n){ return '৳' + Math.round(n).toLocaleString('en-US'); }
     function setFx(){ document.getElementById('fx').value = document.getElementById('cur').value; calc(); }
     function setPreset(cd,rd,sd,vat,ait,at){
@@ -212,16 +282,22 @@
       const fob = (parseFloat(document.getElementById('fob').value)||0) * (parseFloat(document.getElementById('fx').value)||1);
       const cif = fob * 1.02;
       const av = cif * 1.01;
-      const cd = av * ((parseFloat(document.getElementById('cd').value)||0)/100);
-      const rd = av * ((parseFloat(document.getElementById('rd').value)||0)/100);
-      const sdBase = av + cd + rd;
-      const sd = sdBase * ((parseFloat(document.getElementById('sd').value)||0)/100);
-      const vatBase = sdBase + sd;
-      const vat = vatBase * ((parseFloat(document.getElementById('vat').value)||0)/100);
-      const ait = av * ((parseFloat(document.getElementById('ait').value)||0)/100);
+      const cdRate = parseFloat(document.getElementById('cd').value)||0;
+      const rdRate = parseFloat(document.getElementById('rd').value)||0;
+      const sdRate = parseFloat(document.getElementById('sd').value)||0;
+      const vatRate = parseFloat(document.getElementById('vat').value)||0;
+      const aitRate = parseFloat(document.getElementById('ait').value)||0;
       const rawAt = parseFloat(document.getElementById('at').value)||0;
-      const effAt = document.getElementById('imp').value === 'industrial' ? Math.min(rawAt, 3) : rawAt;
-      const at = vatBase * (effAt/100);
+
+      const cd = cdRate > 100 ? cdRate : av * (cdRate/100);
+      const rd = rdRate > 100 ? rdRate : av * (rdRate/100);
+      const sdBase = av + cd + rd;
+      const sd = sdRate > 500 ? sdRate : sdBase * (sdRate/100);
+      const vatBase = sdBase + sd;
+      const vat = vatRate > 100 ? vatRate : vatBase * (vatRate/100);
+      const ait = aitRate > 100 ? aitRate : av * (aitRate/100);
+      const effAt = rawAt > 100 ? rawAt : (document.getElementById('imp').value === 'industrial' ? Math.min(rawAt, 3) : rawAt);
+      const at = effAt > 100 ? effAt : vatBase * (effAt/100);
       const total = cd + rd + sd + vat + ait + at;
       const tti = av > 0 ? (total/av)*100 : 0;
 
@@ -231,12 +307,12 @@
       document.getElementById('landOut').innerText = fmt(av + total);
 
       const items = [
-        ['CD (Customs Duty)', cd, '#6366f1'],
-        ['RD (Regulatory Duty)', rd, '#0ea5e9'],
-        ['SD (Supplementary Duty)', sd, '#f59e0b'],
-        ['VAT (15% on AV+CD+RD+SD)', vat, '#10b981'],
-        ['AIT (5% Advance Income Tax)', ait, '#14b8a6'],
-        ['AT (Advance Tax)', at, '#f43f5e']
+        [`CD (${cdRate > 100 ? 'Fixed ৳' + cdRate : cdRate + '%'})`, cd, '#6366f1'],
+        [`RD (${rdRate > 100 ? 'Fixed ৳' + rdRate : rdRate + '%'})`, rd, '#0ea5e9'],
+        [`SD (${sdRate > 500 ? 'Fixed ৳' + sdRate : sdRate + '%'})`, sd, '#f59e0b'],
+        [`VAT (${vatRate > 100 ? 'Fixed ৳' + vatRate : vatRate + '%'})`, vat, '#10b981'],
+        [`AIT (${aitRate > 100 ? 'Fixed ৳' + aitRate : aitRate + '%'})`, ait, '#14b8a6'],
+        [`AT (${effAt > 100 ? 'Fixed ৳' + effAt : effAt + '%'})`, at, '#f43f5e']
       ];
       document.getElementById('waterfall').innerHTML = items.map(([lbl,val,col]) => {
         const pct = total > 0 ? Math.round((val/total)*100) : 0;
