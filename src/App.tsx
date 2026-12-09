@@ -113,6 +113,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { translations, Language } from './translations';
 import { QRCodeSVG } from 'qrcode.react';
 const Mushak91Form = lazy(() => import('./components/Mushak91Form'));
+const PwdGpCalculator = lazy(() => import('./components/PwdGpCalculator'));
 const DonationCentre = lazy(() => import('./components/DonationCentre'));
 const SocialIntegration = lazy(() => import('./components/SocialIntegration'));
 const BaseManager = lazy(() => import('./components/BaseManager'));
@@ -1107,6 +1108,7 @@ export default function App() {
                     { id: 'final', labelEn: 'Final Tax', labelBn: 'চূড়ান্ত কর', icon: <Shield size={14} /> },
                     { id: 'rebate', labelEn: 'Rebate Planner', labelBn: 'বিনিয়োগ রেয়াত', icon: <TrendingUp size={14} /> },
                     { id: 'ctg', labelEn: 'Ctg Tax & PWD Rent', labelBn: 'চসিক কর ও ভাড়া', icon: <Building2 size={14} /> },
+                    { id: 'pwd-gp', labelEn: 'PWD Rate & GP Tax', labelBn: 'PWD রেট ও GP কর', icon: <TrendingUp size={14} /> },
                     { id: 'zakat', labelEn: 'Zakat Calculator', labelBn: 'যাকাত ক্যালকুলেটর', icon: <Coins size={14} /> }
                   ]}
                 >
@@ -1123,6 +1125,7 @@ export default function App() {
                   {activeSubTabs['tax-studio'] === 'final' && <FinalTaxCalculator />}
                   {activeSubTabs['tax-studio'] === 'rebate' && <TaxRebatePlanner />}
                   {activeSubTabs['tax-studio'] === 'ctg' && <CtgUnifiedTaxCalculator />}
+                  {activeSubTabs['tax-studio'] === 'pwd-gp' && <PwdGpCalculator language={language} />}
                   {activeSubTabs['tax-studio'] === 'zakat' && <ZakatCalculator />}
                 </UnifiedStudioShell>
                 <DashboardFaqAccordion
