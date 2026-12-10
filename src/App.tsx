@@ -1063,6 +1063,7 @@ export default function App() {
                   tabs={[
                     { id: 'mushak91', labelEn: 'Mushak 9.1 Return', labelBn: 'মূসক ৯.১ রিটার্ন', icon: <FileText size={14} /> },
                     { id: 'calculator', labelEn: 'VAT Calculator', labelBn: 'ভ্যাট ক্যালকুলেটর', icon: <Calculator size={14} /> },
+                    { id: 'customs-duty', labelEn: 'Customs Duty Calc', labelBn: 'কাস্টমস ডিউটি', icon: <Ship size={14} /> },
                     { id: 'challan-bin', labelEn: 'Challan & BIN Checker', labelBn: 'চালান ও বিআইএন চেকার', icon: <ShieldCheck size={14} /> }
                   ]}
                 >
@@ -1075,6 +1076,7 @@ export default function App() {
                       handleGoogleConnect={handleGoogleConnect}
                     />
                   )}
+                  {activeSubTabs['vat-studio'] === 'customs-duty' && <CustomsDutyCalculator />}
                   {activeSubTabs['vat-studio'] === 'challan-bin' && <ChallanVerification />}
                 </UnifiedStudioShell>
                 <DashboardFaqAccordion
@@ -1301,7 +1303,7 @@ export default function App() {
                 {(activeSubTabs['ai-hub'] || 'assistant') === 'assistant' && <AIAssistant />}
                 {activeSubTabs['ai-hub'] === 'tax-law' && <IncomeTaxAdvisory />}
                 {activeSubTabs['ai-hub'] === 'hscode' && <HSCodeFinder />}
-                {activeSubTabs['ai-hub'] === 'tariff' && <TariffCalculator />}
+                {activeSubTabs['ai-hub'] === 'tariff' && <CustomsDutyCalculator />}
               </UnifiedStudioShell>
             )}
 

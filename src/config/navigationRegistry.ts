@@ -128,6 +128,12 @@ export const CORE_NAV_GROUPS: NavGroupConfig[] = [
         defaultSubTab: 'mushak91'
       },
       {
+        id: 'tools',
+        icon: 'vat',
+        labelEn: 'Customs Duty Calculator',
+        labelBn: 'কাস্টমস ডিউটি ক্যালকুলেটর'
+      },
+      {
         id: 'withholding-hub',
         icon: 'withholding',
         labelEn: 'VDS, TDS & TRMS Hub',
