@@ -94,6 +94,12 @@ export const CORE_NAV_GROUPS: NavGroupConfig[] = [
         labelBn: 'সহজে টিডিএস চালান ও পরিমাণ এন্ট্রি'
       },
       {
+        id: 'tools',
+        icon: 'vat',
+        labelEn: 'Customs Duty Calculator',
+        labelBn: 'কাস্টমস ডিউটি ক্যালকুলেটর'
+      },
+      {
         id: 'tax-studio',
         icon: 'tax',
         labelEn: 'Income Tax Studio',
@@ -126,12 +132,6 @@ export const CORE_NAV_GROUPS: NavGroupConfig[] = [
         labelEn: 'VAT & Mushak Studio',
         labelBn: 'ভ্যাট ও মূসক স্টুডিও',
         defaultSubTab: 'mushak91'
-      },
-      {
-        id: 'tools',
-        icon: 'vat',
-        labelEn: 'Customs Duty Calculator',
-        labelBn: 'কাস্টমস ডিউটি ক্যালকুলেটর'
       },
       {
         id: 'withholding-hub',
